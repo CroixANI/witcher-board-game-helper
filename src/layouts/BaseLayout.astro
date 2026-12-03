@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { pwaInfo } from 'virtual:pwa-info';
 import { url } from '../lib/url';
 
 interface Props {
@@ -39,7 +40,14 @@ const tabs = [
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" content="#14201a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Ведьмак" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
+    <link rel="apple-touch-icon" sizes="180x180" href={url('icons/apple-touch-icon.png')} />
+    {pwaInfo && <Fragment set:html={pwaInfo.webManifest.linkTag} />}
+    {pwaInfo?.registerSW?.scriptTag && <Fragment set:html={pwaInfo.registerSW.scriptTag} />}
     <title>{pageTitle}</title>
   </head>
   <body>
@@ -73,10 +81,16 @@ const tabs = [
         русское издание — GaGa Games. Тексты — пересказ правил, иллюстрации — собственные схемы.
         Номера страниц — по книге правил из коробки.
       </p>
-      <p>
+      <p class="footer-meta">
         <a href={url('board')}>Поле</a> · <a href={url('about')}>О проекте</a>
       </p>
+      <p class="offline-status" data-offline-status hidden></p>
     </footer>
+    <script>
+      import { initOfflineStatus } from '../lib/pwa-status';
+
+      initOfflineStatus(document.querySelector<HTMLElement>('[data-offline-status]'));
+    </script>
   </body>
 </html>
 
@@ -168,6 +182,16 @@ const tabs = [
     display: inline-flex;
     align-items: center;
     min-height: var(--tap-min);
+  }
+
+  .footer-meta {
+    margin-bottom: var(--space-1);
+  }
+
+  .offline-status {
+    margin: 0;
+    color: var(--color-accent-light);
+    font-size: 0.85rem;
   }
 
   /* Mobile: tab bar закреплён снизу (SPEC 4.2). */
