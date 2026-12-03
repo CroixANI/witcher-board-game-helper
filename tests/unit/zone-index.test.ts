@@ -1,10 +1,15 @@
-// Обратный индекс «зона → узлы wizard'ов» (SPEC 11.5.1, ROADMAP R2.7).
+// Обратный индекс зон поля: «зона → узлы/FAQ» и «компонент → зоны» (SPEC 11.5.1, ROADMAP R2.7, R5.5).
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { BOARD_ZONES } from '../../src/data/board-zones';
-import { buildZoneIndex, type ZoneIndexNode } from '../../src/lib/zone-index';
+import {
+  buildComponentZones,
+  buildZoneIndex,
+  type ZoneIndexNode,
+  type ZoneWithComponents,
+} from '../../src/lib/zone-index';
 
 const ZONES = [
   { id: 'z-row' },
@@ -104,5 +109,85 @@ describe('buildZoneIndex на реальном контенте подготов
   it('у каждой зоны первого уровня есть хотя бы один шаг подготовки', () => {
     const empty = BOARD_ZONES.filter((z) => !z.parent && !index.get(z.id)?.length).map((z) => z.id);
     expect(empty).toEqual([]);
+  });
+});
+
+describe('buildComponentZones', () => {
+  const zones: ZoneWithComponents[] = [
+    { id: 'z-deck', title: 'Колода', components: ['action', 'action'] },
+    { id: 'z-row', title: 'Ряд карт', components: ['action'] },
+    { id: 'z-row-plus1', parent: 'z-row', title: 'У колоды (+1)', components: ['action'] },
+    { id: 'z-row-minus1', parent: 'z-row', title: 'Дальняя (−1)', components: ['action'] },
+    { id: 'z-decks', title: 'Колоды исследования', components: ['city', 'wilds', 'only-parent'] },
+    { id: 'z-city', parent: 'z-decks', title: 'Город', components: ['city', 'only-child'] },
+    { id: 'z-wilds', parent: 'z-decks', title: 'Окрестности', components: ['wilds'] },
+    { id: 'z-supply', title: 'Запас', components: ['gold'] },
+    { id: 'z-map', title: 'Карта', components: ['gold'] },
+  ];
+  const index = buildComponentZones(zones);
+
+  it('сохраняет порядок зон и не дублирует зону при повторе компонента', () => {
+    expect(index.get('gold')).toEqual([
+      { id: 'z-supply', title: 'Запас' },
+      { id: 'z-map', title: 'Карта' },
+    ]);
+    expect(index.get('missing')).toBeUndefined();
+  });
+
+  it('если компонент в родителе и во всех его подзонах — оставляет только родителя', () => {
+    expect(index.get('action')).toEqual([
+      { id: 'z-deck', title: 'Колода' },
+      { id: 'z-row', title: 'Ряд карт' },
+    ]);
+  });
+
+  it('если компонент в родителе и только в части подзон — оставляет конкретные подзоны', () => {
+    expect(index.get('city')).toEqual([{ id: 'z-city', title: 'Город' }]);
+    expect(index.get('wilds')).toEqual([{ id: 'z-wilds', title: 'Окрестности' }]);
+  });
+
+  it('если компонент только в родителе или только в подзоне — оставляет указанную зону', () => {
+    expect(index.get('only-parent')).toEqual([{ id: 'z-decks', title: 'Колоды исследования' }]);
+    expect(index.get('only-child')).toEqual([{ id: 'z-city', title: 'Город' }]);
+  });
+});
+
+describe('buildComponentZones на реальном контенте', () => {
+  const zonesDir = fileURLToPath(new URL('../../src/content/zones', import.meta.url));
+  const componentsDir = fileURLToPath(new URL('../../src/content/components', import.meta.url));
+  const zones: ZoneWithComponents[] = BOARD_ZONES.map((bz) => {
+    const raw = parseYaml(readFileSync(`${zonesDir}/${bz.id}.yaml`, 'utf8')) as {
+      title: string;
+      components?: string[];
+    };
+    return {
+      id: bz.id,
+      ...(bz.parent === undefined ? {} : { parent: bz.parent }),
+      title: raw.title,
+      components: raw.components ?? [],
+    };
+  });
+  const componentIds = readdirSync(componentsDir)
+    .filter((f) => f.endsWith('.yaml'))
+    .map((f) => f.slice(0, -'.yaml'.length))
+    .sort();
+  const index = buildComponentZones(zones);
+
+  it('у всех 23 компонентов есть хотя бы одна зона', () => {
+    expect(componentIds).toHaveLength(23);
+    const missing = componentIds.filter((id) => !(index.get(id)?.length ?? 0));
+    expect(missing).toEqual([]);
+  });
+
+  it('ряд карт действий схлопнут до родителя, колоды исследования — до конкретной подзоны', () => {
+    expect(index.get('action-card')?.map((z) => z.id)).toEqual(['z-action-deck', 'z-action-row']);
+    expect(index.get('exploration-city')?.map((z) => z.id)).toEqual(['z-exploration-city']);
+    expect(index.get('exploration-wilds')?.map((z) => z.id)).toEqual(['z-exploration-wilds']);
+    expect(index.get('event-card')?.map((z) => z.id)).toEqual(['z-event-deck']);
+    expect(index.get('monster-token')?.map((z) => z.id)).toEqual([
+      'z-map',
+      'z-monster-slots',
+      'z-monster-supply',
+    ]);
   });
 });
