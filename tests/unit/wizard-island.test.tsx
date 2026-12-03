@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { WizardIsland } from '../../src/islands/WizardIsland';
 import { DEMO_WIZARD } from '../../src/data/demo-wizard';
@@ -368,6 +368,91 @@ describe('<WizardIsland>: сохранение, хранилище, доступ
     expect(screen.getAllByRole('button', { name: /игрок/ })).toHaveLength(4);
     click(/^2 игрока/);
     expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+  });
+});
+
+// R6.0: страницу могут перезагрузить сразу после клика, не дожидаясь отрисовки кадра.
+// Таймеры и requestAnimationFrame заморожены, клики — нативные (fireEvent оборачивает их
+// в act(), который сам выполняет отложенные эффекты и скрыл бы сбой).
+describe('<WizardIsland>: перезагрузка сразу после действия (R6.0)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    // Очередь эффектов Preact общая на модуль — её надо опустошить до возврата таймеров.
+    vi.runAllTimers();
+    vi.useRealTimers();
+  });
+
+  const box = () =>
+    screen.getByRole('checkbox', { name: 'Разложите ряд из 6 карт' }) as HTMLInputElement;
+
+  /** Клик и только микрозадачи: Preact успевает перерисовать, но не нарисовать кадр. */
+  async function tap(element: HTMLElement) {
+    element.click();
+    await Promise.resolve();
+  }
+
+  /** Старая страница исчезает вместе с таймерами; новая видит только то, что уже в хранилище. */
+  function reload(storage: SafeStorage) {
+    const copy = memoryStorage();
+    for (const key of [storageKey('turn'), PARAMS_KEY]) {
+      const value = storage.get(key);
+      if (value !== null) copy.set(key, value);
+    }
+    cleanup();
+    render(<WizardIsland data={demo} storage={copy} />);
+  }
+
+  /** Монтаж с уже выполненными эффектами, затем — шаг с чек-листом. */
+  async function openChecklist() {
+    const storage = memoryStorage();
+    render(<WizardIsland data={demo} storage={storage} />);
+    await tap(screen.getByRole('button', { name: /^2 игрока/ }));
+    expect(heading().textContent).toBe('Ряд карт действий');
+    vi.runAllTimers();
+    return storage;
+  }
+
+  it('отметка чек-листа восстанавливается', async () => {
+    const storage = await openChecklist();
+    await tap(box());
+    reload(storage);
+    expect(heading().textContent).toBe('Ряд карт действий');
+    expect(box().checked).toBe(true);
+  });
+
+  it('переход на следующий шаг восстанавливается', async () => {
+    const storage = await openChecklist();
+    await tap(screen.getByRole('button', { name: 'Далее →' }));
+    reload(storage);
+    expect(heading().textContent).toBe('Будет битва?');
+  });
+
+  it('выбор параметра партии восстанавливается вместе с общим ключом параметров', async () => {
+    const storage = memoryStorage();
+    render(<WizardIsland data={demo} storage={storage} />);
+    await tap(screen.getByRole('button', { name: /^5 игроков/ }));
+    reload(storage);
+    expect(heading().textContent).toBe('Ряд карт действий');
+    expect(JSON.parse(storage.get(PARAMS_KEY) ?? '{}')).toEqual({ players: 5 });
+  });
+
+  it('сбой записи при действии сразу показывает баннер, wizard работает дальше', async () => {
+    let full = false;
+    const map = new Map<string, string>();
+    const storage = createSafeStorage(() => ({
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => {
+        if (full) throw new Error('QuotaExceededError');
+        map.set(k, v);
+      },
+      removeItem: (k) => void map.delete(k),
+    }));
+    render(<WizardIsland data={demo} storage={storage} />);
+    full = true;
+    await tap(screen.getByRole('button', { name: /^2 игрока/ }));
+    await Promise.resolve();
+    expect(screen.getByRole('status').textContent).toMatch(/Прогресс не сохранится/);
+    expect(heading().textContent).toBe('Ряд карт действий');
   });
 });
 
