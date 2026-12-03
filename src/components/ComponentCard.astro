@@ -1,15 +1,17 @@
 ---
-// Карточка компонента справочника (SPEC 9.2): иконка, количество, «как отличить», «не путать с», правила.
+// Карточка компонента справочника (SPEC 9.2, 11.5): иконка, количество, «как отличить», «не путать с», где лежит, правила.
 import { getEntries, type CollectionEntry } from 'astro:content';
 import Icon from './Icon.astro';
 import { formatCount, formatPages } from '../lib/reference';
 import { url } from '../lib/url';
+import type { ComponentZoneRef } from '../lib/zone-index';
 
 interface Props {
   entry: CollectionEntry<'components'>;
+  zones?: readonly ComponentZoneRef[];
 }
 
-const { entry } = Astro.props;
+const { entry, zones = [] } = Astro.props;
 const { name, icon, howToTell, rulesPage } = entry.data;
 const confused = await getEntries(entry.data.confusedWith);
 const rules = await getEntries(entry.data.rules);
@@ -34,6 +36,19 @@ const headingId = `${entry.id}-title`;
         <>
           {i > 0 && ', '}
           <a href={url(`reference#${c.id}`)}>{c.data.name}</a>
+        </>
+      ))}
+    </p>
+  )}
+  {zones.length > 0 && (
+    <p class="where">
+      Где лежит:{' '}
+      {zones.map((z, i) => (
+        <>
+          {i > 0 && ', '}
+          <a class="zone-link" data-zone={z.id} href={url(`board/#${z.id}`)}>
+            {z.title}
+          </a>
         </>
       ))}
     </p>
@@ -83,6 +98,7 @@ const headingId = `${entry.id}-title`;
   }
 
   .count,
+  .where,
   .rules {
     color: var(--color-text-muted);
     font-size: 0.9rem;
@@ -90,6 +106,10 @@ const headingId = `${entry.id}-title`;
 
   .count {
     margin: 0;
+  }
+
+  .where {
+    margin: 0 0 var(--space-2);
   }
 
   .confused {

@@ -8,6 +8,9 @@ import Icon from '../../components/Icon.astro';
 import ZonePeek from '../../components/ZonePeek.astro';
 import { COMPONENT_CATEGORIES, componentCategory, formatPages } from '../../lib/reference';
 import { url } from '../../lib/url';
+import { loadComponentZones } from '../../lib/zone-index';
+
+const componentZones = await loadComponentZones();
 
 const categoryOrder: string[] = COMPONENT_CATEGORIES.map((c) => c.id);
 const components = (await getCollection('components'))
@@ -68,7 +71,7 @@ const locationActions = await Promise.all(
     <ul class="gallery">
       {components.map(({ entry, category }) => (
         <li data-category={category}>
-          <ComponentCard entry={entry} />
+          <ComponentCard entry={entry} zones={componentZones.get(entry.id) ?? []} />
         </li>
       ))}
     </ul>
