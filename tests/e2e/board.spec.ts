@@ -40,6 +40,14 @@ test.describe('без JS', () => {
     await expect(page).toHaveURL(new RegExp(`/board/#${ZONE}$`));
     await expect(highlight(page, ZONE)).toBeVisible();
   });
+
+  test('«Где лежит» в справочнике ведёт на /board/#… без JS', async ({ page }) => {
+    await page.goto('reference/');
+    const link = page.locator('#action-card a.zone-link[data-zone="z-action-row"]');
+    await link.click();
+    await expect(page).toHaveURL(/\/board\/#z-action-row$/);
+    await expect(highlight(page, 'z-action-row')).toBeVisible();
+  });
 });
 
 test('тап по карточке подсвечивает зону и обновляет hash без записи в истории', async ({
@@ -98,6 +106,34 @@ test('ссылка zone: открывает панель, Esc закрывает
   // «Закрыть» тоже возвращает фокус.
   await link.click();
   await sheet.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(link).toBeFocused();
+});
+
+test('в справочнике у всех 23 компонентов есть «Где лежит», тап открывает панель с подсветкой', async ({
+  page,
+}) => {
+  await page.goto('reference/');
+  await hydrated(page);
+
+  const cards = page.locator('#components article.component');
+  await expect(cards).toHaveCount(23);
+  await expect(cards.filter({ hasText: 'Где лежит:' })).toHaveCount(23);
+
+  const link = page.locator('#action-card a.zone-link[data-zone="z-action-row"]');
+  await link.click();
+
+  const sheet = page.getByRole('dialog', { name: 'Ряд карт действий' });
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(/\/reference\/$/);
+  await expect(sheet.locator('[data-highlight="z-action-row"]')).toBeVisible();
+  await expect(sheet.getByRole('link', { name: 'Подробнее о поле →' })).toHaveAttribute(
+    'href',
+    '/witcher-board-game-helper/board/#z-action-row',
+  );
+  await noHorizontalScroll(page);
+
+  await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(link).toBeFocused();
 });
