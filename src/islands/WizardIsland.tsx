@@ -1,6 +1,6 @@
 // Остров wizard'а (SPEC 4.4, 6; ROADMAP R2.2): рендерит любой граф из `WizardData`.
 // Логика переходов — в wizard-engine.ts; здесь только отрисовка, история, сохранение и фокус.
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { formatPages } from '../lib/reference';
 import { url } from '../lib/url';
@@ -95,7 +95,9 @@ export function WizardIsland({ data, storage: injected }: Props) {
   }, [graph, data.graph]);
 
   // До загрузки не пишем: иначе начальный state затёр бы сохранённый.
-  useEffect(() => {
+  // Именно layout-эффект: он выполняется в самом коммите, а `useEffect` Preact откладывает
+  // до следующего кадра — перезагрузка сразу после клика теряла бы действие (R6.0).
+  useLayoutEffect(() => {
     const s = storage.current;
     if (!ready || !s) return;
     saveState(s, state);

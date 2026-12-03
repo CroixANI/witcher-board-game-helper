@@ -113,3 +113,31 @@ test('перезагрузка на шаге ⑤ возвращает тот ж�
   await expect(checklist(page).getByRole('checkbox').first()).toBeChecked();
   await expect(page.getByRole('button', { name: '← Назад' })).toBeEnabled();
 });
+
+// R6.0: страницу могут перезагрузить сразу после клика. Проверка читает хранилище в той же
+// задаче браузера, до отрисовки кадра, поэтому не зависит от скорости перезагрузки.
+test('отметка и переход попадают в хранилище до отрисовки кадра', async ({ page }) => {
+  await openSetup(page);
+  await choosePlayers(page, 3);
+  await expect(checklist(page)).toBeVisible();
+
+  const saved = await page.evaluate(async () => {
+    const read = () =>
+      JSON.parse(localStorage.getItem('twow:v1:setup') ?? 'null') as {
+        current: string;
+        checked: Record<string, number[]>;
+      };
+    /** Клик и только микрозадачи: ни таймеры, ни requestAnimationFrame не успевают. */
+    const tap = async (selector: string) => {
+      document.querySelector<HTMLElement>(selector)!.click();
+      await Promise.resolve();
+      return read();
+    };
+    const marked = await tap('.wizard-checklist input[type="checkbox"]');
+    const moved = await tap('.wizard-node .wizard-primary');
+    return { marked, moved };
+  });
+
+  expect(saved.marked.checked[saved.marked.current]).toEqual([0]);
+  expect(saved.moved.current).not.toBe(saved.marked.current);
+});
