@@ -26,7 +26,7 @@ export interface BudgetResult {
   actual: number;
   limit: number;
   ok: boolean;
-  note?: string;
+  note?: string | undefined;
 }
 
 export const BUDGET: BudgetOptions = {
