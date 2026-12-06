@@ -136,6 +136,34 @@ describe('<WizardIsland> на графе из 4 узлов (подготовка
     click('Да, заново');
     expect(heading().textContent).toBe('Поле');
   });
+  it('Esc закрывает подтверждение, ничего не сбрасывает и возвращает фокус на «Заново» (R6.2)', () => {
+    render(<WizardIsland data={setup} storage={memoryStorage()} />);
+    click('Далее →');
+    click('⟲ Начать Заново');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Да, заново' }), { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(heading().textContent).toBe('Пояснение');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '⟲ Начать Заново' }));
+  });
+
+  it('Esc закрывает подтверждение, даже если фокус ушёл из него (R6.2)', () => {
+    render(<WizardIsland data={setup} storage={memoryStorage()} />);
+    click('Далее →');
+    click('⟲ Начать Заново');
+    fireEvent.keyDown(backButton(), { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(heading().textContent).toBe('Пояснение');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '⟲ Начать Заново' }));
+  });
+
+  it('Esc не трогает страницу, пока подтверждение закрыто', () => {
+    render(<WizardIsland data={setup} storage={memoryStorage()} />);
+    const before = document.activeElement;
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(document.activeElement).toBe(before);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('«Да, заново» на первом шаге: галочки сброшены, фокус на заголовке', () => {
     const storage = memoryStorage();
     render(<WizardIsland data={setup} storage={storage} />);
@@ -589,6 +617,40 @@ describe('<WizardIsland> графа хода: школа и параметры �
     click(/^2 игрока/);
     expect(heading().textContent).toBe('Ваш ход');
     expect(saved(storage)?.params).toEqual({ players: 2, school: 'bear' });
+  });
+
+  it('Esc закрывает меню и возвращает фокус на «Параметры партии»; без меню Esc ничего не делает (R6.2)', () => {
+    const storage = memoryStorage();
+    storage.set(PARAMS_KEY, JSON.stringify({ players: 4, school: 'bear' }));
+    render(<WizardIsland data={turn} storage={storage} />);
+    fireEvent.keyDown(menuButton(), { key: 'Escape' });
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+
+    openMenu();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Сменить школу' }), { key: 'Escape' });
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Сменить школу' })).toBeNull();
+    expect(document.activeElement).toBe(menuButton());
+    expect(heading().textContent).toBe('Ваш ход');
+    expect(saved(storage)?.params).toEqual({ players: 4, school: 'bear' });
+  });
+
+  it('Esc закрывает меню, даже если фокус ушёл из него; меню и подтверждение не открыты вместе (R6.2)', () => {
+    const storage = memoryStorage();
+    storage.set(PARAMS_KEY, JSON.stringify({ players: 4, school: 'bear' }));
+    render(<WizardIsland data={turn} storage={storage} />);
+    openMenu();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(menuButton());
+
+    openMenu();
+    click(/Заново/);
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    openMenu();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(menuButton().getAttribute('aria-expanded')).toBe('true');
   });
 
   it('меню есть только у хода; пункт для незаданного параметра недоступен', () => {
