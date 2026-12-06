@@ -52,8 +52,8 @@
 | R5.3 | done | 2026-11-24 | #44 |
 | R5.4 | done | 2026-11-24 | #45 |
 | R5.5 | done | 2026-12-03 | #52 |
-| R6.0 | review | 2026-12-03 | #53 |
-| R6.1 | todo | | |
+| R6.0 | done | 2026-12-03 | #53 |
+| R6.1 | review | 2026-12-03 | #54 |
 | R6.2 | todo | | |
 | R6.3 | todo | | |
 | R6.4 | todo | | |
@@ -532,7 +532,7 @@
   - e2e-сценарий проходит 50 повторов подряд на iPhone 14 без retry.
 - **Проверка:** `npm test && npm run build && scripts/session/e2e.sh setup.spec.ts --repeat-each=50 --retries=0`.
 
-### - [ ] R6.1 PWA / offline
+### - [x] R6.1 PWA / offline
 - **Ветка:** `feat/r6.1-pwa` · `infra` · M6.
 - **Цель:** `@vite-pwa/astro` по SPEC 12.5, свои иконки 192/512/maskable, индикатор offline в футере.
 - **Готово, когда:**
