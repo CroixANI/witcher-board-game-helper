@@ -8,6 +8,7 @@ import {
   BUDGET,
   checkBudget,
   gzipBytes,
+  inlineScripts,
   pageScripts,
   type BudgetOptions,
 } from '../../scripts/check-budget';
@@ -77,6 +78,39 @@ describe('pageScripts: какие скрипты грузит страница',
     ]);
   });
 
+  it('динамический import в обратных кавычках (так пишет сборка), подкаталоги и ../', () => {
+    write('turn/index.html', page(`<script type="module" src="/site/_astro/a.js"></script>`));
+    write('_astro/a.js', 'await import(`./c.js`);const d=()=>import("./sub/d.js");');
+    write('_astro/c.js', 'x');
+    write('_astro/sub/d.js', "import'../e.js';");
+    write('_astro/e.js', 'x');
+    expect(pageScripts(dist, 'turn/', BASE).sort()).toEqual([
+      '_astro/a.js',
+      '_astro/c.js',
+      '_astro/e.js',
+      '_astro/sub/d.js',
+    ]);
+  });
+
+  it('ссылки на чанки из inline-скриптов HTML тоже учитываются', () => {
+    write('turn/index.html', page(`<script type="module">import"/site/_astro/inl.js";</script>`));
+    write('_astro/inl.js', 'x');
+    expect(pageScripts(dist, 'turn/', BASE)).toEqual(['_astro/inl.js']);
+  });
+
+  it('файл, на который ссылается HTML или импорт, отсутствует — ошибка, а не тихий пропуск', () => {
+    write('turn/index.html', page(`<script src="/site/_astro/a.js"></script>`));
+    expect(() => pageScripts(dist, 'turn/', BASE)).toThrow(/_astro\/a\.js/);
+    write('_astro/a.js', 'import"./gone.js";');
+    expect(() => pageScripts(dist, 'turn/', BASE)).toThrow(/gone\.js/);
+  });
+
+  it('импорт, уходящий выше dist, не читает чужие файлы', () => {
+    write('turn/index.html', page(`<script src="/site/_astro/a.js"></script>`));
+    write('_astro/a.js', 'import"../../outside.js";');
+    expect(() => pageScripts(dist, 'turn/', BASE)).toThrow(/outside\.js/);
+  });
+
   it('скрипты других страниц не учитываются', () => {
     write('turn/index.html', page(`<script src="/site/_astro/turn.js"></script>`));
     write('board/index.html', page(`<script src="/site/_astro/board.js"></script>`));
@@ -87,6 +121,19 @@ describe('pageScripts: какие скрипты грузит страница',
 
   it('нет страницы — понятная ошибка', () => {
     expect(() => pageScripts(dist, 'turn/', BASE)).toThrow(/turn\/index\.html/);
+  });
+});
+
+describe('inlineScripts: скрипты прямо в HTML', () => {
+  it('берёт тела <script> без src, пропускает данные (ld+json) и пустые', () => {
+    write(
+      'turn/index.html',
+      page(
+        `<script>var a=1;</script><script type="module">var b=2;</script>` +
+          `<script type="application/ld+json">{"a":1}</script><script src="/site/x.js"></script>`,
+      ),
+    );
+    expect(inlineScripts(dist, 'turn/')).toEqual(['var a=1;', 'var b=2;']);
   });
 });
 
@@ -127,11 +174,28 @@ describe('checkBudget', () => {
     });
   });
 
-  it('JS на самом лимите проходит', () => {
-    write('turn/index.html', page(`<script src="/site/_astro/a.js"></script>`));
+  it('inline-скрипты входят в бюджет JS страницы', () => {
+    const inline = noise(2500).toString('latin1');
+    write(
+      'turn/index.html',
+      page(`<script src="/site/_astro/a.js"></script><script>${inline}</script>`),
+    );
     write('_astro/a.js', 'x');
     okFont();
-    expect(checkBudget(dist, options({ pages: [{ route: 'turn/', maxJsKb: 1 }] })).ok).toBe(true);
+    const js = checkBudget(dist, options()).results.find((r) => r.name === 'JS /turn/')!;
+    expect(js.actual).toBeGreaterThan(gzipSync(inline).length);
+    expect(js.ok).toBe(false);
+  });
+
+  it('граница лимита: ровно лимит проходит, на байт меньше — нарушение', () => {
+    write('turn/index.html', page(`<script src="/site/_astro/a.js"></script>`));
+    write('_astro/a.js', noise(400));
+    okFont();
+    const size = gzipBytes([join(dist, '_astro/a.js')]);
+    const at = (bytes: number) =>
+      checkBudget(dist, options({ pages: [{ route: 'turn/', maxJsKb: bytes / 1024 }] })).ok;
+    expect(at(size)).toBe(true);
+    expect(at(size - 1)).toBe(false);
   });
 
   it('шрифт: каждый woff2 в пределах лимита, лишний вес — нарушение', () => {
@@ -152,6 +216,22 @@ describe('checkBudget', () => {
     const { ok, results } = checkBudget(dist, options());
     expect(ok).toBe(false);
     expect(results.some((r) => r.name === 'Шрифт woff2' && !r.ok)).toBe(true);
+  });
+
+  it.each([
+    ['protocol-relative', '<link rel="stylesheet" href="//fonts.googleapis.com/css2?family=X">'],
+    ['bunny', '<link rel="stylesheet" href="https://fonts.bunny.net/css?family=x">'],
+    [
+      'файл шрифта на чужом хосте',
+      '<style>@font-face{src:url(https://cdn.example.com/a.woff2)}</style>',
+    ],
+  ])('внешний шрифт: %s', (_, html) => {
+    write('turn/index.html', page(`<script src="/site/_astro/a.js"></script>${html}`));
+    write('_astro/a.js', 'x');
+    okFont();
+    const { ok, results } = checkBudget(dist, options());
+    expect(ok).toBe(false);
+    expect(results.some((r) => r.name === 'Внешние шрифты' && !r.ok)).toBe(true);
   });
 
   it('внешний шрифт (Google Fonts и т. п.) в HTML или CSS — нарушение', () => {
