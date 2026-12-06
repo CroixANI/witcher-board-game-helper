@@ -80,6 +80,7 @@ export function WizardIsland({ data, storage: injected }: Props) {
   const [announcement, setAnnouncement] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const restartButton = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const confirmButton = useRef<HTMLButtonElement>(null);
   /** Последний показанный шаг (`узел#глубина истории`): его смена — переход, а не загрузка. */
@@ -149,6 +150,11 @@ export function WizardIsland({ data, storage: injected }: Props) {
     setConfirming(false);
     restartButton.current?.focus();
   };
+  // Esc закрывает всплывающие блоки wizard'а и возвращает фокус на кнопку, которая их открыла.
+  const closeMenu = () => {
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  };
 
   const position = data.progress ? data.progress.indexOf(node.id) + 1 : 0;
   const total = data.progress?.length ?? 0;
@@ -191,9 +197,15 @@ export function WizardIsland({ data, storage: injected }: Props) {
           <span class="wizard-bar__label">Заново</span>
         </button>
         {data.graph === 'turn' && (
-          <div class="wizard-menu">
+          <div
+            class="wizard-menu"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && menuOpen) closeMenu();
+            }}
+          >
             <button
               type="button"
+              ref={menuButton}
               class="wizard-bar__button"
               onClick={() => setMenuOpen((open) => !open)}
               aria-expanded={menuOpen}
@@ -226,7 +238,14 @@ export function WizardIsland({ data, storage: injected }: Props) {
       </div>
 
       {confirming && (
-        <div class="wizard-confirm" role="alertdialog" aria-label="Начать заново?">
+        <div
+          class="wizard-confirm"
+          role="alertdialog"
+          aria-label="Начать заново?"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') cancelRestart();
+          }}
+        >
           <p>
             {data.graph === 'setup'
               ? 'Начать подготовку заново? Отметки и выбор числа игроков сбросятся.'
