@@ -247,14 +247,7 @@ export function WizardIsland({ data, storage: injected }: Props) {
       </div>
 
       {confirming && (
-        <div
-          class="wizard-confirm"
-          role="alertdialog"
-          aria-label="Начать заново?"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') cancelRestart();
-          }}
-        >
+        <div class="wizard-confirm" role="alertdialog" aria-label="Начать заново?">
           <p>
             {data.graph === 'setup'
               ? 'Начать подготовку заново? Отметки и выбор числа игроков сбросятся.'
