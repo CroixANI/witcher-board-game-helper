@@ -54,7 +54,7 @@ export function inlineScripts(dist: string, route: string): string[] {
   const html = readHtml(dist, route);
   return [...html.matchAll(SCRIPT_TAG)]
     .filter(([, attrs, body]) => {
-      if (/\bsrc=/.test(attrs!) || !body!.trim()) return false;
+      if (/(?:^|\s)src=/.test(attrs!) || !body!.trim()) return false;
       const type = /\btype="([^"]*)"/.exec(attrs!)?.[1];
       return !type || /^(?:module|text\/javascript|application\/javascript)$/.test(type);
     })

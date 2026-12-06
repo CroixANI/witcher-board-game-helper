@@ -130,10 +130,11 @@ describe('inlineScripts: скрипты прямо в HTML', () => {
       'turn/index.html',
       page(
         `<script>var a=1;</script><script type="module">var b=2;</script>` +
-          `<script type="application/ld+json">{"a":1}</script><script src="/site/x.js"></script>`,
+          `<script type="application/ld+json">{"a":1}</script><script src="/site/x.js"></script>` +
+          `<script data-src="y">var c=3;</script>`,
       ),
     );
-    expect(inlineScripts(dist, 'turn/')).toEqual(['var a=1;', 'var b=2;']);
+    expect(inlineScripts(dist, 'turn/')).toEqual(['var a=1;', 'var b=2;', 'var c=3;']);
   });
 });
 
