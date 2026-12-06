@@ -21,6 +21,33 @@ const hydrated = (page: Page) => expect(page.locator('astro-island[ssr]')).toHav
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const heading = (page: Page) => page.locator('.wizard-node h2');
 
+/** Один узел wizard'а хода: ожидаемый заголовок и переход дальше. */
+type TurnStep = [title: string, advance: (page: Page) => Promise<void>];
+
+const next: TurnStep[1] = async (page) => {
+  await button(page, 'Далее →').click();
+};
+const pick =
+  (name: string | RegExp): TurnStep[1] =>
+  async (page) => {
+    await button(page, name).click();
+  };
+const pickAndNext =
+  (name: string | RegExp): TurnStep[1] =>
+  async (page) => {
+    await pick(name)(page);
+    await next(page);
+  };
+
+/** Проходит узлы по порядку; на каждом проверяет заголовок и прогоняет axe. */
+async function walkTurn(page: Page, steps: TurnStep[]) {
+  for (const [title, advance] of steps) {
+    await expect(heading(page)).toHaveText(title);
+    await expectAccessible(page, `/turn/ — ${title}`);
+    await advance(page);
+  }
+}
+
 /** 0 нарушений serious/critical; в сообщении — правило, узлы и подсказка axe. */
 async function expectAccessible(page: Page, label: string) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -131,6 +158,59 @@ for (const scheme of SCHEMES) {
       await button(page, /Заново/).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await expectAccessible(page, '/turn/ — подтверждение «Начать заново?»');
+    });
+
+    test('wizard хода: битва с монстром — question, loop, info и конец хода', async ({ page }) => {
+      test.slow(); // 14–19 прогонов axe подряд: на 2-ядерном раннере CI не укладываются в 30 с
+      await page.goto('turn/');
+      await hydrated(page);
+      await button(page, /^3 игрока/).click();
+      await button(page, /^Волк/).click();
+      await walkTurn(page, [
+        ['Ваш ход', next],
+        ['Фаза I. Перемещаетесь?', pick(/^Нет/)],
+        ['Фаза II: одно действие', pick(/^Битва/)],
+        ['С кем битва?', pick(/^Монстр/)],
+        ['Особая способность монстра', pickAndNext(/^Условия нет/)],
+        ['Кто ходит первым?', pick(/^Нет — первым ходит монстр/)],
+        ['Ход монстра', pick(/^Ход ведьмака/)],
+        ['Ход ведьмака', pick('Битва окончена')],
+        ['Чем кончилась битва?', pick(/^Победа/)],
+        ['Монстр побеждён', next],
+        ['Верх шкалы?', pick(/^Нет/)],
+        ['Истощение', next],
+        ['Новый монстр — уровнем выше', next],
+        ['Завершение битвы', next],
+        ['Фаза III: сбросьте лишнее', next],
+        ['Доберите до трёх', next],
+        ['Возьмите карту из ряда', next],
+        ['Восполните ряд', next],
+        ['Ход завершён', async () => {}],
+      ]);
+    });
+
+    test('wizard хода: битва с ведьмаком — question, loop, исходы', async ({ page }) => {
+      test.slow(); // 14–19 прогонов axe подряд: на 2-ядерном раннере CI не укладываются в 30 с
+      await page.goto('turn/');
+      await hydrated(page);
+      await button(page, /^2 игрока/).click();
+      await button(page, /^Кот/).click();
+      await walkTurn(page, [
+        ['Ваш ход', next],
+        ['Фаза I. Перемещаетесь?', pickAndNext(/^Да, перемещаюсь/)],
+        ['Вы в новой локации', pick(/^Покер с ведьмаком/)],
+        ['Покер с ведьмаком', pickAndNext(/^Да, играем/)],
+        ['Вы в новой локации', pick(/^Закончить фазу I/)],
+        ['Фаза II: одно действие', pick(/^Битва/)],
+        ['С кем битва?', pick(/^Ведьмак/)],
+        ['Можно напасть на ведьмака?', pick(/^Да — нападаю/)],
+        ['Запасы жизни', next],
+        ['Ход в битве ведьмаков', pick(/^Кто-то потерял сознание/)],
+        ['Чем кончилась битва?', pick(/^Победил соперник/)],
+        ['Победил соперник', next],
+        ['Завершение битвы', next],
+        ['Фаза III: сбросьте лишнее', next],
+      ]);
     });
   });
 }
