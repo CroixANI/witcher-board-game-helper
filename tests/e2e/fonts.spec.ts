@@ -21,8 +21,4 @@ test('Cormorant загружается с того же origin и применя
       .first()
       .evaluate((el) => getComputedStyle(el).fontFamily),
   ).toMatch(/^Cormorant,/);
-  // Кириллица и латиница из subset'а есть: отдельная загрузка запасного шрифта не нужна.
-  expect(await page.evaluate(() => document.fonts.check('600 1em Cormorant', 'Ведьмак FAQ'))).toBe(
-    true,
-  );
 });

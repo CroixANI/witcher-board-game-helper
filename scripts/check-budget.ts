@@ -7,7 +7,7 @@
  * - Шрифт заголовков: каждый `woff2` в сборке ≤ лимита, хотя бы один есть, внешних шрифтов нет.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
@@ -26,6 +26,8 @@ export interface BudgetResult {
   actual: number;
   limit: number;
   ok: boolean;
+  /** Счётчик (число нарушений), а не размер в байтах. */
+  count?: true;
   note?: string | undefined;
 }
 
@@ -38,32 +40,60 @@ export const BUDGET: BudgetOptions = {
   maxFontKb: 40,
 };
 
-const HTML_SCRIPT_URL =
-  /(?:src|href|component-url|renderer-url|before-hydration-url)="([^"]+\.js)"/g;
-const MODULE_IMPORT = /["']\.\/([\w.-]+\.js)["']/g;
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Относительные импорты в собранном коде: статические и `import()` в любых кавычках
+// (сборка пишет динамические в обратных: import(`./x.js`)), в том числе в подкаталоги и `../`.
+const MODULE_IMPORT = /["'`](\.{1,2}\/[\w./-]+\.js)["'`]/g;
+// Чужой хост шрифтов (в т. ч. protocol-relative `//…`) или абсолютный URL файла шрифта.
+const EXTERNAL_FONT =
+  /(?:https?:)?\/\/(?:fonts\.[\w.-]+|use\.typekit\.net|use\.fontawesome\.com|[^"'\s)]+\.(?:woff2?|ttf|otf)\b)/;
+const SCRIPT_TAG = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
 
-/** Скрипты страницы: пути относительно `dist/`, без повторов. */
-export function pageScripts(dist: string, route: string, base: string): string[] {
+/** Тела inline-скриптов (без `src`, не данные вроде `application/ld+json`). */
+export function inlineScripts(dist: string, route: string): string[] {
+  const html = readHtml(dist, route);
+  return [...html.matchAll(SCRIPT_TAG)]
+    .filter(([, attrs, body]) => {
+      if (/\bsrc=/.test(attrs!) || !body!.trim()) return false;
+      const type = /\btype="([^"]*)"/.exec(attrs!)?.[1];
+      return !type || /^(?:module|text\/javascript|application\/javascript)$/.test(type);
+    })
+    .map(([, , body]) => body!);
+}
+
+function readHtml(dist: string, route: string): string {
   const htmlPath = join(dist, route, 'index.html');
   if (!existsSync(htmlPath)) throw new Error(`Нет страницы ${route}index.html в ${dist}`);
-  const html = readFileSync(htmlPath, 'utf8');
+  return readFileSync(htmlPath, 'utf8');
+}
 
+/**
+ * Внешние скрипты страницы: пути относительно `dist/`, без повторов. Начало — любые ссылки
+ * `<base>….js` в HTML (атрибуты и inline-скрипты), дальше — импорты внутри файлов.
+ * Ссылка на отсутствующий файл — ошибка: иначе бюджет молча занизился бы.
+ */
+export function pageScripts(dist: string, route: string, base: string): string[] {
+  const html = readHtml(dist, route);
   const found = new Set<string>();
-  const visit = (file: string) => {
-    if (found.has(file) || !existsSync(join(dist, file))) return;
+  const visit = (file: string, from: string) => {
+    if (found.has(file)) return;
+    if (file.startsWith('../') || !existsSync(join(dist, file))) {
+      throw new Error(`Нет файла ${file}, на который ссылается ${from}`);
+    }
     found.add(file);
-    const dir = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '';
+    const dir = posix.dirname(file);
     const code = readFileSync(join(dist, file), 'utf8');
-    for (const [, name] of code.matchAll(MODULE_IMPORT)) visit(dir + name);
+    for (const [, rel] of code.matchAll(MODULE_IMPORT)) visit(posix.join(dir, rel!), file);
   };
-  for (const [, url] of html.matchAll(HTML_SCRIPT_URL)) {
-    if (url!.startsWith(base)) visit(url!.slice(base.length));
-  }
+  const reference = new RegExp(`["'\`(]${escapeRegExp(base)}([\\w./-]+\\.js)["'\`)]`, 'g');
+  for (const [, file] of html.matchAll(reference)) visit(file!, `${route}index.html`);
   return [...found];
 }
 
+const gzipSize = (data: string | Buffer) => gzipSync(data, { level: 9 }).length;
+
 export function gzipBytes(files: readonly string[]): number {
-  return files.reduce((sum, file) => sum + gzipSync(readFileSync(file), { level: 9 }).length, 0);
+  return files.reduce((sum, file) => sum + gzipSize(readFileSync(file)), 0);
 }
 
 function walk(dir: string): string[] {
@@ -80,21 +110,30 @@ export function checkBudget(
 
   for (const { route, maxJsKb } of pages) {
     const scripts = pageScripts(dist, route, base);
-    const actual = gzipBytes(scripts.map((file) => join(dist, file)));
+    // Inline-скрипты жмутся отдельно: оценка чуть выше реальной (в HTML они сжимаются вместе).
+    const actual =
+      gzipBytes(scripts.map((file) => join(dist, file))) +
+      inlineScripts(dist, route).reduce((sum, body) => sum + gzipSize(body), 0);
     results.push({
       name: `JS /${route}`,
       actual,
       limit: maxJsKb * KB,
       // Страницы с островами без скриптов не бывает: ноль значит, что разбор HTML перестал работать.
       ok: scripts.length > 0 && actual <= maxJsKb * KB,
-      note: scripts.length > 0 ? `${scripts.length} файлов, gzip` : 'скрипты не найдены',
+      note: scripts.length > 0 ? `${scripts.length} файлов + inline, gzip` : 'скрипты не найдены',
     });
   }
 
   const files = walk(dist);
   const fonts = files.filter((file) => file.endsWith('.woff2'));
   if (fonts.length === 0) {
-    results.push({ name: 'Шрифт woff2', actual: 0, limit: 1, ok: false, note: 'нет в сборке' });
+    results.push({
+      name: 'Шрифт woff2',
+      actual: 0,
+      limit: maxFontKb * KB,
+      ok: false,
+      note: 'нет в сборке',
+    });
   }
   for (const font of fonts) {
     const size = readFileSync(join(dist, font)).length;
@@ -108,15 +147,12 @@ export function checkBudget(
 
   const external = files
     .filter((file) => /\.(html|css)$/.test(file))
-    .filter((file) =>
-      /https?:\/\/(?:fonts\.(?:googleapis|gstatic)\.com|use\.typekit\.net|use\.fontawesome\.com)/.test(
-        readFileSync(join(dist, file), 'utf8'),
-      ),
-    );
+    .filter((file) => EXTERNAL_FONT.test(readFileSync(join(dist, file), 'utf8')));
   results.push({
     name: 'Внешние шрифты',
     actual: external.length,
     limit: 0,
+    count: true,
     ok: external.length === 0,
     note: external.slice(0, 3).join(', ') || undefined,
   });
@@ -124,11 +160,10 @@ export function checkBudget(
   return { ok: results.every((r) => r.ok), results };
 }
 
-function format({ name, actual, limit, ok, note }: BudgetResult): string {
-  const size = name.startsWith('JS') || name.startsWith('Шрифт ');
-  const value = size
-    ? `${(actual / KB).toFixed(1)} / ${(limit / KB).toFixed(0)} КБ`
-    : String(actual);
+function format({ name, actual, limit, ok, count, note }: BudgetResult): string {
+  const value = count
+    ? String(actual)
+    : `${(actual / KB).toFixed(1)} / ${(limit / KB).toFixed(0)} КБ`;
   return `${ok ? '✓' : '✗'} ${name.padEnd(34)} ${value}${note ? `  (${note})` : ''}`;
 }
 

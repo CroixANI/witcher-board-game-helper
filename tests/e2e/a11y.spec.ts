@@ -161,6 +161,7 @@ for (const scheme of SCHEMES) {
     });
 
     test('wizard хода: битва с монстром — question, loop, info и конец хода', async ({ page }) => {
+      test.slow(); // 14–19 прогонов axe подряд: на 2-ядерном раннере CI не укладываются в 30 с
       await page.goto('turn/');
       await hydrated(page);
       await button(page, /^3 игрока/).click();
@@ -189,6 +190,7 @@ for (const scheme of SCHEMES) {
     });
 
     test('wizard хода: битва с ведьмаком — question, loop, исходы', async ({ page }) => {
+      test.slow(); // 14–19 прогонов axe подряд: на 2-ядерном раннере CI не укладываются в 30 с
       await page.goto('turn/');
       await hydrated(page);
       await button(page, /^2 игрока/).click();
