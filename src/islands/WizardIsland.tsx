@@ -150,11 +150,6 @@ export function WizardIsland({ data, storage: injected }: Props) {
     setConfirming(false);
     restartButton.current?.focus();
   };
-  // Esc закрывает всплывающие блоки wizard'а и возвращает фокус на кнопку, которая их открыла.
-  const closeMenu = () => {
-    setMenuOpen(false);
-    menuButton.current?.focus();
-  };
 
   const position = data.progress ? data.progress.indexOf(node.id) + 1 : 0;
   const total = data.progress?.length ?? 0;
@@ -200,7 +195,10 @@ export function WizardIsland({ data, storage: injected }: Props) {
           <div
             class="wizard-menu"
             onKeyDown={(e) => {
-              if (e.key === 'Escape' && menuOpen) closeMenu();
+              // Esc закрывает меню и возвращает фокус на кнопку, которая его открыла.
+              if (e.key !== 'Escape') return;
+              setMenuOpen(false);
+              menuButton.current?.focus();
             }}
           >
             <button
