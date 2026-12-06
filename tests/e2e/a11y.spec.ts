@@ -4,7 +4,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { readdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-const BASE = '/witcher-board-game-helper/';
 const DIST = new URL('../../dist/', import.meta.url);
 const ZONE = 'z-action-row-minus1';
 const SCHEMES = ['dark', 'light'] as const;
@@ -277,7 +276,7 @@ test.describe('prefers-reduced-motion: reduce', () => {
   });
 });
 
-// Страховка от тихого пропуска: BASE нужен только для сообщений об ошибках.
+// Страховка от тихого пропуска: пустой dist не должен давать зелёный прогон.
 test('в сборке есть маршруты для проверки', () => {
-  expect(builtRoutes().length, BASE).toBeGreaterThan(90);
+  expect(builtRoutes().length).toBeGreaterThan(90);
 });

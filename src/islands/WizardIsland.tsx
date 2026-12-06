@@ -196,7 +196,7 @@ export function WizardIsland({ data, storage: injected }: Props) {
             class="wizard-menu"
             onKeyDown={(e) => {
               // Esc закрывает меню и возвращает фокус на кнопку, которая его открыла.
-              if (e.key !== 'Escape') return;
+              if (e.key !== 'Escape' || !menuOpen) return;
               setMenuOpen(false);
               menuButton.current?.focus();
             }}
