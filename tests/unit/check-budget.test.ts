@@ -116,6 +116,17 @@ describe('checkBudget', () => {
     expect(js.limit).toBe(1024);
   });
 
+  it('скрипты страницы не найдены — нарушение, а не тихий ноль', () => {
+    write('turn/index.html', page('<p>без скриптов</p>'));
+    okFont();
+    const { ok, results } = checkBudget(dist, options());
+    expect(ok).toBe(false);
+    expect(results.find((r) => r.name === 'JS /turn/')).toMatchObject({
+      ok: false,
+      note: 'скрипты не найдены',
+    });
+  });
+
   it('JS на самом лимите проходит', () => {
     write('turn/index.html', page(`<script src="/site/_astro/a.js"></script>`));
     write('_astro/a.js', 'x');

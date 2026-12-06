@@ -85,8 +85,9 @@ export function checkBudget(
       name: `JS /${route}`,
       actual,
       limit: maxJsKb * KB,
-      ok: actual <= maxJsKb * KB,
-      note: `${scripts.length} файлов, gzip`,
+      // Страницы с островами без скриптов не бывает: ноль значит, что разбор HTML перестал работать.
+      ok: scripts.length > 0 && actual <= maxJsKb * KB,
+      note: scripts.length > 0 ? `${scripts.length} файлов, gzip` : 'скрипты не найдены',
     });
   }
 
