@@ -29,13 +29,14 @@ npm run lint                     # ESLint + Prettier
 npm run check                    # astro check (TypeScript strict)
 npm test                         # unit (Vitest) + проверка контента (validate:content)
 npm run build                    # сборка в dist/ (тоже валидирует контент)
+npm run check:budget             # после build: JS /turn/ и /setup/ ≤ 40 КБ gzip, шрифт ≤ 40 КБ
 
 # E2E (Playwright, мобильные viewport'ы Pixel 7 и iPhone 14) — проверяют собранный dist/
 npx playwright install chromium webkit   # один раз
 npm run build && npm run test:e2e
 ```
 
-Перед PR должны пройти `npm run lint && npm run check && npm test && npm run build` и E2E. CI гоняет то же самое на каждом PR (jobs `check` и `e2e`).
+Перед PR должны пройти `npm run lint && npm run check && npm test && npm run build && npm run check:budget` и E2E. CI гоняет то же самое на каждом PR (jobs `check` и `e2e`).
 
 `scripts/session/e2e.sh` запускает E2E в любом окружении. Если браузеры Playwright установлены, он вызывает обычный `npm run test:e2e`. Если их нет — например, в облачной сессии Claude Code, где скачивание браузеров заблокировано, — он берёт уже установленный Chromium и гоняет только Pixel 7. iPhone 14 (WebKit) в этом случае проверяет CI.
 

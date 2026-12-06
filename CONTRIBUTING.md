@@ -5,7 +5,7 @@
 - Ветка `main` защищена: только через PR с зелёным CI, слияние — squash.
 - Имена веток: `<type>/<id>-<slug>`, например `feat/r2.1-wizard-engine`, `content/r1.4-rules-part1`, `fix/…`, `chore/…`, `test/…`.
 - Коммиты — [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `content:`, `chore:`, `test:`, `docs:`.
-- Перед PR: `npm run lint && npm run check && npm test && npm run build`.
+- Перед PR: `npm run lint && npm run check && npm test && npm run build && npm run check:budget`.
 
 ## Правила для контента
 - **Только своими словами.** Не копируйте тексты книги правил, карт и официального FAQ — пересказывайте.
