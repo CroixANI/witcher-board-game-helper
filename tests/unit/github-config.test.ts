@@ -42,13 +42,14 @@ describe('ci.yml', () => {
     expect(Object.keys(ci.jobs)).toEqual(['check', 'e2e']);
   });
 
-  it('гоняет весь DoD по порядку: npm ci → lint → check → test → build', () => {
+  it('гоняет весь DoD по порядку: npm ci → lint → check → test → build → бюджет (R6.3)', () => {
     expect(runsOf(ci.jobs.check!)).toEqual([
       'npm ci',
       'npm run lint',
       'npm run check',
       'npm test',
       'npm run build',
+      'npm run check:budget',
     ]);
   });
 

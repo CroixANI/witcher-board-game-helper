@@ -1,0 +1,9 @@
+/* Шрифт заголовков: Cormorant SemiBold (SIL OFL), self-hosted subset без хинтинга — кириллица,
+   базовая латиница, типографика (src/assets/fonts/README.md). ≤ 40 КБ проверяет check-budget. */
+@font-face {
+  font-family: 'Cormorant';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/cormorant-semibold-subset.woff2') format('woff2');
+}
