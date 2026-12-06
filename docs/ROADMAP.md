@@ -54,7 +54,7 @@
 | R5.5 | done | 2026-12-03 | #52 |
 | R6.0 | done | 2026-12-03 | #53 |
 | R6.1 | done | 2026-12-03 | #54 |
-| R6.2 | todo | | |
+| R6.2 | review | 2026-12-06 | #? |
 | R6.3 | todo | | |
 | R6.4 | todo | | |
 | R6.5 | todo | | |
@@ -541,7 +541,7 @@
   - на iOS «На экран Домой» работает.
 - **Проверка:** e2e `offline.spec.ts` (`context.setOffline(true)` после прогрева); Lighthouse PWA installable.
 
-### - [ ] R6.2 Доступность
+### - [x] R6.2 Доступность
 - **Ветка:** `fix/r6.2-a11y` · `infra` · M6.
 - **Цель:** `@axe-core/playwright` на всех маршрутах и ключевых узлах wizard'ов; клавиатурная навигация; контраст AA; `prefers-reduced-motion`.
 - **Готово, когда:** `a11y.spec.ts` — 0 serious/critical, включая `/board/` и открытый `ZoneSheet`; Lighthouse A11y ≥ 95 на `/`, `/setup/`, `/turn/`, `/faq/`, `/board/`.
