@@ -75,7 +75,7 @@ for (const scheme of SCHEMES) {
       await expectAccessible(page, '/faq/?phase=battle');
     });
 
-    test('«Сейчас не мой ход»: раскрытые ситуации и панель «Не забудь»', async ({ page }) => {
+    test('«Сейчас не мой ход»: все ситуации раскрыты', async ({ page }) => {
       await page.goto('turn/not-my-turn/');
       await hydrated(page);
       for (const summary of await page.locator('details.situation > summary').all()) {
@@ -84,28 +84,33 @@ for (const scheme of SCHEMES) {
       await expectAccessible(page, '/turn/not-my-turn/ раскрыто');
     });
 
-    test('wizard подготовки: каждый шаг', async ({ page }) => {
-      await page.goto('setup/');
-      await hydrated(page);
-      await expectAccessible(page, '/setup/ выбор числа игроков');
-      await button(page, /^3 игрок/).click();
-      for (let i = 0; i < 20; i++) {
-        const title = (await heading(page).textContent())!.trim();
-        await expectAccessible(page, `/setup/ — ${title}`);
-        if (title === 'Подготовка завершена') return;
-        await button(page, 'Далее →').click();
-        await expect(heading(page)).not.toHaveText(title);
-      }
-      throw new Error('Не дошли до итога подготовки');
-    });
+    // 5 игроков добавляют шаг «Дополнительно для 4–5 игроков».
+    for (const players of [3, 5]) {
+      test(`wizard подготовки на ${players} игроков: каждый шаг`, async ({ page }) => {
+        await page.goto('setup/');
+        await hydrated(page);
+        await expectAccessible(page, '/setup/ выбор числа игроков');
+        await button(page, new RegExp(`^${players} игрок`)).click();
+        for (let i = 0; i < 20; i++) {
+          const title = (await heading(page).textContent())!.trim();
+          await expectAccessible(page, `/setup/ (${players}) — ${title}`);
+          if (title === 'Подготовка завершена') return;
+          await button(page, 'Далее →').click();
+          await expect(heading(page)).not.toHaveText(title);
+        }
+        throw new Error('Не дошли до итога подготовки');
+      });
+    }
 
     test('wizard хода: выбор, узлы с картой и вариантами, панель «Не забудь»', async ({ page }) => {
       await page.goto('turn/');
       await hydrated(page);
       await expectAccessible(page, '/turn/ выбор числа игроков');
       await button(page, /^2 игрока/).click();
+      await expect(heading(page)).toHaveText('Ваша школа?');
       await expectAccessible(page, '/turn/ выбор школы');
       await button(page, /^Медведь/).click();
+      await expect(heading(page)).toHaveText('Ваш ход');
 
       await expectAccessible(page, '/turn/ — Ваш ход');
       await button(page, 'Далее →').click();
@@ -114,12 +119,14 @@ for (const scheme of SCHEMES) {
       await expectAccessible(page, '/turn/ — перемещение (схема, чек-лист)');
       await button(page, 'Далее →').click();
       await button(page, /^Действие локации/).click();
+      await expect(page.locator('.wizard-option').first()).toBeVisible();
       await expectAccessible(page, '/turn/ — варианты действий локации');
 
       await page.getByRole('button', { name: /Не забудь/ }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expectAccessible(page, '/turn/ — ReminderSheet');
       await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
 
       await button(page, /Заново/).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
@@ -128,15 +135,21 @@ for (const scheme of SCHEMES) {
   });
 }
 
-test.describe('клавиатура', () => {
-  // WebKit на macOS по умолчанию не ставит ссылки в Tab-порядок (настройка Safari); в CI на Linux
-  // он ведёт себя как остальные браузеры.
+/** WebKit на macOS по умолчанию не ставит ссылки в Tab-порядок (настройка Safari); в CI на Linux он
+ * ведёт себя как остальные браузеры. Вызывается только в тестах, которые идут по ссылкам клавишей Tab. */
+function skipLinkTabbingOnMacWebKit(browserName: string) {
   test.skip(
-    ({ browserName }) => browserName === 'webkit' && process.platform === 'darwin',
+    browserName === 'webkit' && process.platform === 'darwin',
     'WebKit на macOS не фокусирует ссылки по Tab',
   );
+}
 
-  test('первый Tab — «К содержимому», Enter переводит фокус к main', async ({ page }) => {
+test.describe('клавиатура', () => {
+  test('первый Tab — «К содержимому», Enter переводит фокус к main', async ({
+    page,
+    browserName,
+  }) => {
+    skipLinkTabbingOnMacWebKit(browserName);
     await page.goto('');
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'К содержимому' });
@@ -144,9 +157,13 @@ test.describe('клавиатура', () => {
     await expect(skip).toBeInViewport();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#main$/);
+    // Переход по якорю сдвигает точку отсчёта Tab в <main>: следующий фокус — уже внутри него.
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('main'))).toBe(true);
   });
 
-  test('у сфокусированных элементов виден контур', async ({ page }) => {
+  test('у сфокусированных элементов виден контур', async ({ page, browserName }) => {
+    skipLinkTabbingOnMacWebKit(browserName);
     await page.goto('');
     for (let i = 0; i < 6; i++) {
       await page.keyboard.press('Tab');
@@ -182,7 +199,9 @@ test.describe('клавиатура', () => {
 
   test('панель зоны: фокус внутри, Tab не уходит за панель, Esc возвращает фокус', async ({
     page,
+    browserName,
   }) => {
+    skipLinkTabbingOnMacWebKit(browserName);
     await page.goto('rules/card-cost/');
     await hydrated(page);
     const link = page.locator(`a.zone-link[data-zone="${ZONE}"]`);
@@ -192,13 +211,20 @@ test.describe('клавиатура', () => {
     await expect(sheet).toBeVisible();
     // Модальный <dialog> делает остальную страницу inert: фокус остаётся в панели либо уходит
     // в интерфейс браузера (тогда в странице активен body), но не на элементы под панелью.
+    let inside = 0;
     for (let i = 0; i < 6; i++) {
       await page.keyboard.press('Tab');
-      const behind = await sheet.evaluate(
-        (el) => document.activeElement !== document.body && !el.contains(document.activeElement),
+      const where = await sheet.evaluate((el) =>
+        el.contains(document.activeElement)
+          ? 'panel'
+          : document.activeElement === document.body
+            ? 'browser'
+            : 'behind',
       );
-      expect(behind, `Tab ${i + 1}: фокус ушёл под панель`).toBe(false);
+      expect(where, `Tab ${i + 1}: фокус ушёл под панель`).not.toBe('behind');
+      if (where === 'panel') inside++;
     }
+    expect(inside, 'Tab доходит до элементов панели').toBeGreaterThan(0);
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(link).toBeFocused();
@@ -222,6 +248,15 @@ test.describe('клавиатура', () => {
     await expect(confirm).toBeHidden();
     await expect(restart).toBeFocused();
     await expect(heading(page)).toHaveText('Ваш ход');
+
+    // Фокус ушёл из подтверждения (Shift+Tab) — Esc всё равно закрывает его.
+    await page.keyboard.press('Enter');
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await expect(button(page, 'Да, заново')).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeHidden();
+    await expect(restart).toBeFocused();
 
     const menu = button(page, /Параметры партии/);
     await menu.focus();
@@ -254,8 +289,27 @@ test.describe('prefers-reduced-motion: reduce', () => {
     const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
     expect(await sheet.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-    const pulse = sheet.locator(`[data-highlight="${ZONE}"]`);
+    // Анимация задана на <rect> внутри группы `[data-highlight]`, а не на самой группе.
+    const pulse = sheet.locator(`[data-highlight="${ZONE}"] > rect`);
     expect(await pulse.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  });
+
+  // Контроль: без `reduce` тот же элемент пульсирует. Иначе проверка выше прошла бы и при
+  // неверном селекторе.
+  test.describe('без reduce (контроль)', () => {
+    test.use({ reducedMotion: 'no-preference' });
+
+    test('подсветка зоны пульсирует, панель выезжает', async ({ page }) => {
+      await page.goto('rules/card-cost/');
+      await hydrated(page);
+      await page.locator(`a.zone-link[data-zone="${ZONE}"]`).click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet).toBeVisible();
+      const pulse = sheet.locator(`[data-highlight="${ZONE}"] > rect`);
+      expect(await pulse.evaluate((el) => getComputedStyle(el).animationName)).toBe(
+        'board-schematic-pulse',
+      );
+    });
   });
 
   test('ни один элемент страницы не анимируется дольше мгновения', async ({ page }) => {

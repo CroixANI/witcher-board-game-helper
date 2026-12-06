@@ -150,6 +150,19 @@ export function WizardIsland({ data, storage: injected }: Props) {
     setConfirming(false);
     restartButton.current?.focus();
   };
+  // Esc закрывает подтверждение или меню, откуда бы ни шёл фокус (Shift+Tab уводит его из блока),
+  // и возвращает фокус на кнопку, которая блок открыла. Нативный <dialog> закрывает себя сам.
+  useEffect(() => {
+    if (!confirming && !menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      if (confirming) return cancelRestart();
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [confirming, menuOpen]);
 
   const position = data.progress ? data.progress.indexOf(node.id) + 1 : 0;
   const total = data.progress?.length ?? 0;
@@ -185,27 +198,25 @@ export function WizardIsland({ data, storage: injected }: Props) {
           type="button"
           ref={restartButton}
           class="wizard-bar__button"
-          onClick={() => setConfirming(true)}
+          onClick={() => {
+            setMenuOpen(false);
+            setConfirming(true);
+          }}
           aria-expanded={confirming}
         >
           ⟲ <span class="visually-hidden">Начать </span>
           <span class="wizard-bar__label">Заново</span>
         </button>
         {data.graph === 'turn' && (
-          <div
-            class="wizard-menu"
-            onKeyDown={(e) => {
-              // Esc закрывает меню и возвращает фокус на кнопку, которая его открыла.
-              if (e.key !== 'Escape' || !menuOpen) return;
-              setMenuOpen(false);
-              menuButton.current?.focus();
-            }}
-          >
+          <div class="wizard-menu">
             <button
               type="button"
               ref={menuButton}
               class="wizard-bar__button"
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={() => {
+                setConfirming(false);
+                setMenuOpen((open) => !open);
+              }}
               aria-expanded={menuOpen}
               aria-controls="wizard-menu-panel"
             >
