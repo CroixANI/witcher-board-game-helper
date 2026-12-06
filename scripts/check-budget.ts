@@ -46,7 +46,7 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 const MODULE_IMPORT = /["'`](\.{1,2}\/[\w./-]+\.js)["'`]/g;
 // Чужой хост шрифтов (в т. ч. protocol-relative `//…`) или абсолютный URL файла шрифта.
 const EXTERNAL_FONT =
-  /(?:https?:)?\/\/(?:fonts\.[\w.-]+|use\.typekit\.net|use\.fontawesome\.com|[^"'\s)]+\.(?:woff2?|ttf|otf)\b)/;
+  /(?:https?:)?\/\/(?:fonts\.[\w.-]+|use\.typekit\.net|use\.fontawesome\.com|[^"'\s()<>]+\.(?:woff2?|ttf|otf)\b)/i;
 const SCRIPT_TAG = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
 
 /** Тела inline-скриптов (без `src`, не данные вроде `application/ld+json`). */
@@ -55,7 +55,7 @@ export function inlineScripts(dist: string, route: string): string[] {
   return [...html.matchAll(SCRIPT_TAG)]
     .filter(([, attrs, body]) => {
       if (/(?:^|\s)src=/.test(attrs!) || !body!.trim()) return false;
-      const type = /\btype="([^"]*)"/.exec(attrs!)?.[1];
+      const type = /(?:^|\s)type=["']([^"']*)["']/i.exec(attrs!)?.[1];
       return !type || /^(?:module|text\/javascript|application\/javascript)$/.test(type);
     })
     .map(([, , body]) => body!);
@@ -75,7 +75,8 @@ function readHtml(dist: string, route: string): string {
 export function pageScripts(dist: string, route: string, base: string): string[] {
   const html = readHtml(dist, route);
   const found = new Set<string>();
-  const visit = (file: string, from: string) => {
+  const visit = (raw: string, from: string) => {
+    const file = posix.normalize(raw);
     if (found.has(file)) return;
     if (file.startsWith('../') || !existsSync(join(dist, file))) {
       throw new Error(`Нет файла ${file}, на который ссылается ${from}`);

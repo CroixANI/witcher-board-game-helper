@@ -105,6 +105,17 @@ describe('pageScripts: какие скрипты грузит страница',
     expect(() => pageScripts(dist, 'turn/', BASE)).toThrow(/gone\.js/);
   });
 
+  it('ссылки с ./ и ../ в HTML сводятся к одному файлу и не уходят выше dist', () => {
+    write(
+      'turn/index.html',
+      page(`<script src="/site/_astro/a.js"></script><script src="/site/_astro/./a.js"></script>`),
+    );
+    write('_astro/a.js', 'x');
+    expect(pageScripts(dist, 'turn/', BASE)).toEqual(['_astro/a.js']);
+    write('turn/index.html', page(`<script src="/site/_astro/../../outside.js"></script>`));
+    expect(() => pageScripts(dist, 'turn/', BASE)).toThrow(/outside\.js/);
+  });
+
   it('импорт, уходящий выше dist, не читает чужие файлы', () => {
     write('turn/index.html', page(`<script src="/site/_astro/a.js"></script>`));
     write('_astro/a.js', 'import"../../outside.js";');
@@ -131,10 +142,11 @@ describe('inlineScripts: скрипты прямо в HTML', () => {
       page(
         `<script>var a=1;</script><script type="module">var b=2;</script>` +
           `<script type="application/ld+json">{"a":1}</script><script src="/site/x.js"></script>` +
-          `<script data-src="y">var c=3;</script>`,
+          `<script data-src="y">var c=3;</script><script data-type="z">var d=4;</script>` +
+          `<script type='application/ld+json'>{"b":2}</script>`,
       ),
     );
-    expect(inlineScripts(dist, 'turn/')).toEqual(['var a=1;', 'var b=2;', 'var c=3;']);
+    expect(inlineScripts(dist, 'turn/')).toEqual(['var a=1;', 'var b=2;', 'var c=3;', 'var d=4;']);
   });
 });
 
