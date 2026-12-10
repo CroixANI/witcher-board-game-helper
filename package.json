@@ -36,7 +36,7 @@
     "@types/node": "^26.6.11",
     "@vite-pwa/astro": "^2.0.5",
     "@vitest/coverage-v8": "^5.1.2",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "astro-pagefind": "^2.0.1",
     "eslint": "^10.16.0",
     "eslint-plugin-astro": "^3.2.3",
