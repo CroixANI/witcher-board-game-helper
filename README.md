@@ -17,11 +17,17 @@
 - [`docs/PLAN.md`](docs/PLAN.md) — исходный бриф (решения в SPEC имеют приоритет).
 
 ## Запуск локально
+
+Нужен Node.js 26 или новее (`>=26.0.0`). Если используете `nvm`, выполните `nvm install` и `nvm use` в корне репозитория — версия указана в `.nvmrc`.
+
+Из корня репозитория:
+
 ```bash
-nvm use            # Node 26 (.nvmrc)
 npm ci
-npm run dev        # http://localhost:4321/witcher-board-game-helper/
+npm run dev
 ```
+
+Откройте <http://localhost:4321/witcher-board-game-helper/>.
 
 ## Тесты
 ```bash
