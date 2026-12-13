@@ -3,6 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { readdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { UI_DICTIONARIES } from '../../src/lib/ui-locale';
 
 const DIST = new URL('../../dist/', import.meta.url);
 const ZONE = 'z-action-row-minus1';
@@ -225,14 +226,19 @@ function skipLinkTabbingOnMacWebKit(browserName: string) {
 }
 
 test.describe('клавиатура', () => {
+  // Ссылка «К содержимому» — строка локализуемой оболочки: язык интерфейса зафиксирован
+  // (браузер ru-RU), имя ссылки — из русского словаря.
+  test.use({ locale: 'ru-RU' });
+
   test('первый Tab — «К содержимому», Enter переводит фокус к main', async ({
     page,
     browserName,
   }) => {
     skipLinkTabbingOnMacWebKit(browserName);
     await page.goto('');
+    await expect(page.locator('html')).toHaveAttribute('data-ui-locale', 'ru');
     await page.keyboard.press('Tab');
-    const skip = page.getByRole('link', { name: 'К содержимому' });
+    const skip = page.getByRole('link', { name: UI_DICTIONARIES.ru.strings['shell.skipLink'] });
     await expect(skip).toBeFocused();
     await expect(skip).toBeInViewport();
     await page.keyboard.press('Enter');
