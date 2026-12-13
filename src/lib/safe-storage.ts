@@ -15,24 +15,28 @@ export type SafeStorage = {
   readonly persistent: boolean;
 };
 
-const PROBE_KEY = 'twow:probe';
-
-function probe(getBackend: () => StorageBackend | undefined): StorageBackend | undefined {
-  try {
-    const backend = getBackend();
-    if (!backend) return undefined;
-    backend.setItem(PROBE_KEY, '1');
-    backend.removeItem(PROBE_KEY);
-    return backend;
-  } catch {
-    return undefined;
-  }
-}
-
+/**
+ * Функция **самодостаточна**: язык интерфейса передаёт её в inline-скрипт `<head>` через
+ * `toString()` (см. `ui-locale.ts`), поэтому всё нужное — внутри неё, без переменных модуля.
+ */
 export function createSafeStorage(
   getBackend: () => StorageBackend | undefined = () => globalThis.localStorage,
 ): SafeStorage {
-  let backend = probe(getBackend);
+  const PROBE_KEY = 'twow:probe';
+
+  function probe(): StorageBackend | undefined {
+    try {
+      const candidate = getBackend();
+      if (!candidate) return undefined;
+      candidate.setItem(PROBE_KEY, '1');
+      candidate.removeItem(PROBE_KEY);
+      return candidate;
+    } catch {
+      return undefined;
+    }
+  }
+
+  let backend = probe();
   // Копия всего прочитанного и записанного: после сбоя backend данные сессии не теряются.
   const memory = new Map<string, string>();
 

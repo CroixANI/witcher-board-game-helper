@@ -1,36 +1,57 @@
 ---
+// Главная целиком на языке интерфейса (src/lib/ui-locale.ts); все разделы по ссылкам — русские.
+import RuMark from '../components/RuMark.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { UI_SSR_STRINGS as s, type UiKey } from '../lib/ui-locale';
 import { url } from '../lib/url';
 
 const actions = [
-  { path: 'setup', title: 'Подготовка', hint: 'Раскладка поля и компонентов по шагам' },
-  { path: 'turn', title: 'Мой ход', hint: 'Фазы I–III и битва с подсказками' },
-  {
-    path: 'turn/not-my-turn',
-    title: 'Не мой ход',
-    hint: 'Что может понадобиться, пока ходят другие',
-  },
-];
+  { path: 'setup', title: 'home.setup.title', hint: 'home.setup.hint' },
+  { path: 'turn', title: 'home.turn.title', hint: 'home.turn.hint' },
+  { path: 'turn/not-my-turn', title: 'home.notMyTurn.title', hint: 'home.notMyTurn.hint' },
+] satisfies { path: string; title: UiKey; hint: UiKey }[];
+
+const more = [
+  { path: 'board', label: 'home.more.board' },
+  { path: 'reference', label: 'home.more.reference' },
+  { path: 'rules', label: 'home.more.rules' },
+  { path: 'faq', label: 'home.more.faq' },
+] satisfies { path: string; label: UiKey }[];
 ---
 
-<BaseLayout title="Ведьмак: помощник">
-  <h1>Ведьмак: Старый мир</h1>
-  <p class="lead">Помощник за игровым столом: подготовка, ход по фазам и ответы на вопросы.</p>
+<BaseLayout>
+  <h1 data-i18n="home.heading">{s['home.heading']}</h1>
+  <p class="lead" data-i18n="home.lead">
+    {s['home.lead']}
+  </p>
 
   <ul class="actions">
     {actions.map((action) => (
       <li>
-        <a class="action" href={url(action.path)}>
-          <span class="action-title">{action.title}</span>
-          <span class="action-hint">{action.hint}</span>
+        <a class="action" href={url(action.path)} hreflang="ru">
+          <span class="action-title">
+            <span data-i18n={action.title}>{s[action.title]}</span>
+            <RuMark />
+          </span>
+          <span class="action-hint" data-i18n={action.hint}>
+            {s[action.hint]}
+          </span>
         </a>
       </li>
     ))}
   </ul>
 
   <p class="more">
-    Ещё: <a href={url('board')}>Поле</a> · <a href={url('reference')}>Справочник</a> ·{' '}
-    <a href={url('rules')}>Правила</a> · <a href={url('faq')}>FAQ</a>
+    <span data-i18n="home.more">{s['home.more']}</span>
+    {more.map((link, i) => (
+      <>
+        {i > 0 && ' · '}
+        <a href={url(link.path)} hreflang="ru">
+          <span data-i18n={link.label}>{s[link.label]}</span>
+          <RuMark />
+        </a>
+      </>
+    ))}
   </p>
 </BaseLayout>
 
