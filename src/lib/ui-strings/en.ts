@@ -29,6 +29,9 @@ export const en: UiDictionary = {
     'ruMark.badge': 'RU',
     'ruMark.label': '(in Russian)',
     'ruMark.pageNote': 'This section is only available in Russian.',
+    'notFound.heading': 'Page not found',
+    'notFound.message': 'This page does not exist.',
+    'notFound.home': 'Back to home',
     'home.heading': 'The Witcher: Old World',
     'home.lead':
       'Your companion at the table: setup, turn phases step by step, and answers to rules questions.',
