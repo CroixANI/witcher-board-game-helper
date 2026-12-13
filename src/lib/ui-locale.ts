@@ -44,6 +44,11 @@ export interface UiStrings {
   'shell.skipLink': string;
   'shell.navLabel': string;
   'shell.localeLabel': string;
+  /** Видимая подпись селекта темы (src/lib/ui-theme.ts). */
+  'shell.themeLabel': string;
+  'theme.system': string;
+  'theme.light': string;
+  'theme.dark': string;
   'nav.setup': string;
   'nav.turn': string;
   'nav.reference': string;

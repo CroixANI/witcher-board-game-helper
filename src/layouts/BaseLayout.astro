@@ -13,6 +13,13 @@ import {
   uiRuntimeConfig,
   type UiKey,
 } from '../lib/ui-locale';
+import {
+  UI_THEME_COLORS,
+  UI_THEME_LABELS,
+  UI_THEME_MODES,
+  UI_THEME_MOUNT_SCRIPT,
+  uiThemeHeadScript,
+} from '../lib/ui-theme';
 import headingFont from '../assets/fonts/cormorant-semibold-subset.woff2?url';
 
 interface Props {
@@ -64,10 +71,12 @@ const footerLinks = [
     {/* Язык интерфейса выбирается до первой отрисовки (src/lib/ui-locale.ts). */}
     <script is:inline set:html={uiHeadScript} />
     {/* Защитный CSS inline, чтобы не зависеть от загрузки таблицы стилей: пока словарь не
-      применён, строки SSR-языка не видны; селект без JS бесполезен и не показывается. */}
+      применён, строки SSR-языка не видны; селекты языка и темы без JS бесполезны и не
+      показываются (без JS тема следует системной схеме). */}
     <style is:inline>
       html[data-ui-pending] [data-i18n],
-      html:not([data-ui-ready]) [data-ui-locale-select] {
+      html:not([data-ui-ready]) [data-ui-locale-select],
+      html:not([data-ui-ready]) [data-ui-theme-field] {
         visibility: hidden;
       }
     </style>
@@ -77,7 +86,15 @@ const footerLinks = [
       data-i18n-attr={description === undefined ? 'content:site.description' : undefined}
     />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
-    <meta name="theme-color" content="#14201a" />
+    {/* Без JS — по системной схеме; с JS скрипт ниже ставит цвет действующей темы. */}
+    <meta
+      name="theme-color"
+      content={UI_THEME_COLORS.light}
+      media="(prefers-color-scheme: light)"
+    />
+    <meta name="theme-color" content={UI_THEME_COLORS.dark} />
+    {/* Тема выбирается до первой отрисовки (src/lib/ui-theme.ts). */}
+    <script is:inline set:html={uiThemeHeadScript()} />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta
@@ -117,19 +134,33 @@ const footerLinks = [
           ))}
         </ul>
       </nav>
-      <select
-        class="ui-locale"
-        data-testid="ui-locale"
-        data-ui-locale-select
-        aria-label={s['shell.localeLabel']}
-        data-i18n-attr="aria-label:shell.localeLabel"
-      >
-        {UI_LOCALES.map((locale) => (
-          <option value={locale} lang={locale} selected={locale === UI_LOCALE_SSR}>
-            {UI_LOCALE_NAMES[locale]}
-          </option>
-        ))}
-      </select>
+      <div class="shell-prefs">
+        <select
+          class="shell-select"
+          data-testid="ui-locale"
+          data-ui-locale-select
+          aria-label={s['shell.localeLabel']}
+          data-i18n-attr="aria-label:shell.localeLabel"
+        >
+          {UI_LOCALES.map((locale) => (
+            <option value={locale} lang={locale} selected={locale === UI_LOCALE_SSR}>
+              {UI_LOCALE_NAMES[locale]}
+            </option>
+          ))}
+        </select>
+        <div class="ui-theme" data-ui-theme-field>
+          <label for="ui-theme" data-i18n="shell.themeLabel">
+            {s['shell.themeLabel']}
+          </label>
+          <select id="ui-theme" class="shell-select" data-ui-theme-select>
+            {UI_THEME_MODES.map((mode) => (
+              <option value={mode} selected={mode === 'system'} data-i18n={UI_THEME_LABELS[mode]}>
+                {s[UI_THEME_LABELS[mode]]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
     </header>
 
     <main id="main" class="content">
@@ -163,7 +194,9 @@ const footerLinks = [
         data-i18n-attr="data-text-ready:offline.ready data-text-offline:offline.offline"
       ></p>
     </footer>
-    {/* Сразу после разметки оболочки, до первой отрисовки: строки на выбранном языке. */}
+    {/* Сразу после разметки оболочки, до первой отрисовки: селект темы и строки на выбранном
+      языке (mount языка показывает селекты). */}
+    <script is:inline set:html={UI_THEME_MOUNT_SCRIPT} />
     <script is:inline set:html={UI_LOCALE_MOUNT_SCRIPT} />
     <script>
       import { initOfflineStatus } from '../lib/pwa-status';
@@ -189,9 +222,12 @@ const footerLinks = [
     top: var(--space-2);
   }
 
+  /* Не помещается в строку — переносится; перенесённые селекты прижаты вправо. */
   .site-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-4);
     padding-top: max(var(--space-3), env(safe-area-inset-top));
@@ -203,6 +239,7 @@ const footerLinks = [
     display: inline-flex;
     align-items: center;
     min-height: var(--tap-min);
+    margin-right: auto;
     font-family: var(--font-heading);
     font-size: 1.25rem;
     font-weight: 600;
@@ -248,10 +285,30 @@ const footerLinks = [
     background: var(--color-accent);
   }
 
-  /* Селект языка интерфейса: 16+ px, чтобы iOS не увеличивал страницу при фокусе. */
-  .ui-locale {
+  /* Язык и тема интерфейса. */
+  .shell-prefs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .ui-theme {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .ui-theme label {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+  }
+
+  /* Селекты шапки: 16+ px, чтобы iOS не увеличивал страницу при фокусе. */
+  .shell-select {
     flex: none;
-    margin-left: auto;
     min-height: var(--tap-min);
     max-width: 9rem;
     padding: 0 var(--space-2);
@@ -331,10 +388,6 @@ const footerLinks = [
 
     .tabbar {
       margin-left: auto;
-    }
-
-    .ui-locale {
-      margin-left: 0;
     }
 
     .tabbar ul {
