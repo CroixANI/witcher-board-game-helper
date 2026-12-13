@@ -1,5 +1,15 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+
+// Один момент статической сборки: и datetime, и видимый текст считаются в UTC.
+const builtAt = new Date();
+const builtAtIso = builtAt.toISOString().slice(0, 10);
+const builtAtText = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+}).format(builtAt);
 ---
 
 <BaseLayout title="О проекте">
@@ -27,5 +37,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <p>
     Нашли ошибку в пересказе правил или хотите добавить вопрос в FAQ — создайте issue в
     <a href="https://github.com/CroixANI/witcher-board-game-helper">репозитории проекта</a>.
+  </p>
+
+  <p>
+    Сайт обновлён: <time datetime={builtAtIso}>{builtAtText}</time>
   </p>
 </BaseLayout>
