@@ -1,7 +1,23 @@
 // E2E (SPEC 13.3): собранный сайт через `astro preview`, два мобильных движка.
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4321;
+/**
+ * Порт preview из E2E_PORT: нужен, чтобы параллельные прогоны (второй worktree) не делили
+ * один сервер. Без переменной — 4321; иначе только десятичные ASCII-цифры в диапазоне
+ * 1–65535 (ведущие нули допустимы). Пробелы и перевод строки — ошибка, а не обрезка.
+ */
+function parsePort(raw: string | undefined): number {
+  if (raw === undefined) return 4321;
+  const port = Number(raw);
+  if (raw === '' || /[^0-9]/.test(raw) || port < 1 || port > 65535) {
+    throw new Error(
+      `E2E_PORT=${JSON.stringify(raw)}: нужно десятичное целое от 1 до 65535 (только цифры 0–9)`,
+    );
+  }
+  return port;
+}
+
+const PORT = parsePort(process.env.E2E_PORT);
 const CI = !!process.env.CI;
 // Слеш в конце обязателен: относительные пути (`setup/`) резолвятся внутри base path.
 const BASE_URL = `http://localhost:${PORT}/witcher-board-game-helper/`;
@@ -37,6 +53,8 @@ export default defineConfig({
     // в фон, процесс сразу завершается и Playwright считает сервер упавшим.
     command: `npm run preview -- --port ${PORT} --ignore-lock`,
     url: BASE_URL,
-    reuseExistingServer: !CI,
+    // Чужой сервер на порту (например, preview из другого worktree со старым dist/) не
+    // переиспользуется: Playwright падает с ошибкой, и нужно выбрать другой E2E_PORT.
+    reuseExistingServer: false,
   },
 });
