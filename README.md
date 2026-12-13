@@ -46,6 +46,12 @@ npm run build && npm run test:e2e
 
 `scripts/session/e2e.sh` запускает E2E в любом окружении. Если браузеры Playwright установлены, он вызывает обычный `npm run test:e2e`. Если их нет — например, в облачной сессии Claude Code, где скачивание браузеров заблокировано, — он берёт уже установленный Chromium и гоняет только Pixel 7. iPhone 14 (WebKit) в этом случае проверяет CI.
 
+Порт preview задаёт `E2E_PORT`: только цифры 0–9 без пробелов и знака, значение от 1 до 65535. Если переменная не задана, берётся 4321; пустое или иное значение — ошибка конфига. Если на порту уже отвечает чужой preview (например, из соседнего worktree), прогон падает до тестов. Порт для параллельного прогона выбирайте вручную, например:
+
+```bash
+npm run build && E2E_PORT=4322 scripts/session/e2e.sh --project="Pixel 7" --workers=1
+```
+
 ## Как добавить вопрос в FAQ
 - **Есть доступ к репозиторию:** откройте [`src/content/faq/_template.md`](src/content/faq/_template.md), создайте файл `<slug>.md` в `src/content/faq/` (*Add file → Create new file*), заполните поля и откройте PR. После зелёного CI и merge сайт обновится сам.
 - **Нет доступа / заявка с телефона:** создайте issue по форме [«Новый вопрос в FAQ»](https://github.com/CroixANI/witcher-board-game-helper/issues/new?template=faq-question.yml) (вопрос, фаза; по желанию — теги, решение за столом и страница правил). Владелец оформит файл по шаблону и закроет issue через PR с `Closes #N`.
