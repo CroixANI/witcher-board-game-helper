@@ -30,6 +30,9 @@ export const pl: UiDictionary = {
     'ruMark.badge': 'RU',
     'ruMark.label': '(sekcja po rosyjsku)',
     'ruMark.pageNote': 'Ta sekcja jest dostępna tylko w języku rosyjskim.',
+    'notFound.heading': 'Nie znaleziono strony',
+    'notFound.message': 'Ta strona nie istnieje.',
+    'notFound.home': 'Wróć na stronę główną',
     'home.heading': 'Wiedźmin: Stary Świat',
     'home.lead':
       'Pomocnik przy stole: przygotowanie gry, tura faza po fazie i odpowiedzi na pytania.',
