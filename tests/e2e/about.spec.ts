@@ -25,10 +25,13 @@ test.describe('дата сборки без JavaScript', () => {
     const datetime = (await time.getAttribute('datetime')) ?? '';
     expect(datetime).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const date = new Date(`${datetime}T00:00:00Z`);
+    expect(Number.isNaN(date.getTime()), `datetime «${datetime}» — валидная дата`).toBe(false);
     expect(date.toISOString().slice(0, 10), 'datetime — существующая дата').toBe(datetime);
 
-    await expect(time).toHaveText(russianDate.format(date));
-    await expect(time).toHaveText(/^\d{1,2}\s[а-я]+\s\d{4}/);
+    const formatted = russianDate.format(date);
+    await expect(time).toHaveText(formatted);
+    await expect(time).toHaveText(/^\d{1,2}\s[а-я]+\s\d{4}(\sг\.)?$/);
+    await expect(line).toHaveText(`${LABEL} ${formatted}`);
   });
 
   test('на главной подписи нет', async ({ page }) => {
