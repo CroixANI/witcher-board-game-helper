@@ -7,6 +7,8 @@ import { UI_DICTIONARIES, type UiLocale } from '../../src/lib/ui-locale';
 /** Несуществующий вложенный путь с завершающим слешем — относительно base path. */
 const MISSING = 'no-such-section/deeper/';
 
+// Ожидаемые фразы намеренно захардкожены, а не берутся из UI_DICTIONARIES: иначе тест
+// не заметит ошибку перевода или одинаковый текст для всех языков.
 const TEXTS: Readonly<Record<UiLocale, { heading: string; message: string; home: string }>> = {
   ru: {
     heading: 'Страница не найдена',
@@ -25,15 +27,27 @@ const TEXTS: Readonly<Record<UiLocale, { heading: string; message: string; home:
   },
 };
 
-/** Переход на несуществующий путь: 404 без редиректа, URL в адресной строке не меняется. */
-async function openMissing(page: Page, baseURL: string | undefined) {
-  const expectedUrl = new URL(MISSING, baseURL).href;
+/** baseURL обязателен и оканчивается на `/`, иначе относительные пути теряют base path. */
+function requireBaseURL(baseURL: string | undefined): string {
+  if (!baseURL?.endsWith('/')) {
+    throw new Error(`baseURL должен быть задан и оканчиваться на "/": ${String(baseURL)}`);
+  }
+  return baseURL;
+}
+
+/**
+ * Переход на несуществующий путь: 404 без редиректа, URL в адресной строке не меняется.
+ * Возвращает ожидаемый абсолютный URL страницы.
+ */
+async function openMissing(page: Page, baseURL: string | undefined): Promise<string> {
+  const expectedUrl = new URL(MISSING, requireBaseURL(baseURL)).href;
   const response = await page.goto(MISSING);
-  expect(response, 'нет ответа навигации').not.toBeNull();
-  expect(response!.status()).toBe(404);
-  expect(response!.request().redirectedFrom()).toBeNull();
-  expect(response!.url()).toBe(expectedUrl);
-  expect(page.url()).toBe(expectedUrl);
+  if (response === null) throw new Error('нет ответа навигации');
+  expect(response.status()).toBe(404);
+  expect(response.request().redirectedFrom()).toBeNull();
+  expect(response.url()).toBe(expectedUrl);
+  await expect(page).toHaveURL(expectedUrl);
+  return expectedUrl;
 }
 
 /** Видимые заголовок, сообщение и ссылка на главную на языке `locale`; вкладка — «404 · сайт». */
@@ -43,9 +57,7 @@ async function expectNotFound(page: Page, locale: UiLocale) {
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
   await expect(page.locator('main').getByText(message, { exact: true })).toBeVisible();
   await expect(page.locator('main').getByRole('link', { name: home, exact: true })).toBeVisible();
-  const title = await page.title();
-  expect(title).toContain('404');
-  expect(title).toContain(site);
+  await expect(page).toHaveTitle(`404 · ${site}`);
 }
 
 test.use({ serviceWorkers: 'block' });
@@ -59,10 +71,12 @@ for (const [browserLocale, expected] of [
     test.use({ locale: browserLocale });
 
     test(`неизвестный путь — 404 на языке ${expected}`, async ({ page, baseURL }) => {
-      await openMissing(page, baseURL);
+      const missingUrl = await openMissing(page, baseURL);
       await expect(page.locator('html')).toHaveAttribute('data-ui-locale', expected);
       await expect(page.locator('html')).toHaveAttribute('data-ui-ready', '');
       await expectNotFound(page, expected);
+      // Локализация не должна уводить со страницы 404.
+      await expect(page).toHaveURL(missingUrl);
     });
   });
 }
@@ -83,14 +97,12 @@ test.describe('404: ссылка на главную', () => {
   test.use({ locale: 'en-US' });
 
   test('ведёт на главную под base path', async ({ page, baseURL }) => {
+    const home = new URL('', requireBaseURL(baseURL)).href;
     await openMissing(page, baseURL);
     const link = page.locator('main').getByRole('link', { name: TEXTS.en.home, exact: true });
     await expect(link).toBeVisible();
-
-    const href = await link.getAttribute('href');
-    expect(href).not.toBeNull();
-    const home = new URL('', baseURL).href;
-    expect(new URL(href!, page.url()).href).toBe(home);
+    // Точный абсолютный путь: относительный `../../` тоже резолвится в главную, но не годится.
+    await expect(link).toHaveAttribute('href', new URL(home).pathname);
 
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.request().isNavigationRequest() && r.url() === home),
