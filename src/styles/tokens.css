@@ -1,4 +1,4 @@
-/* SPEC 12.6. Тёмная тема по умолчанию, светлая — по prefers-color-scheme. */
+/* SPEC 12.6. Тёмная тема по умолчанию, светлая — по prefers-color-scheme или выбору в шапке. */
 :root {
   color-scheme: dark;
 
@@ -15,6 +15,15 @@
   --color-text: #e8e4da;
   --color-text-muted: #a9b1a8;
   --color-focus: #7fb59a;
+
+  /* Значения светлой темы (единственный источник) — подставляются в блоки ниже. */
+  --light-bg: #f4f1ea;
+  --light-surface: #ffffff;
+  --light-surface-raised: #ebe6da;
+  --light-border: #d3cbb8;
+  --light-accent-strong: #2f5d46;
+  --light-text: #1d211e;
+  --light-text-muted: #4f5a52;
 
   --font-body:
     system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
@@ -37,18 +46,32 @@
   --tabbar-height: 64px;
 }
 
+/* Светлая тема. С JS скрипт в <head> до первой отрисовки ставит data-ui-theme
+   (src/lib/ui-theme.ts) — решает атрибут. Без атрибута (нет JS) — системная схема. */
+:root[data-ui-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: var(--light-bg);
+  --color-surface: var(--light-surface);
+  --color-surface-raised: var(--light-surface-raised);
+  --color-border: var(--light-border);
+  --color-accent-light: var(--light-accent-strong);
+  --color-text: var(--light-text);
+  --color-text-muted: var(--light-text-muted);
+  --color-focus: var(--light-accent-strong);
+}
+
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-ui-theme]) {
     color-scheme: light;
 
-    --color-bg: #f4f1ea;
-    --color-surface: #ffffff;
-    --color-surface-raised: #ebe6da;
-    --color-border: #d3cbb8;
-    --color-accent: #2f5d46;
-    --color-accent-light: #2f5d46;
-    --color-text: #1d211e;
-    --color-text-muted: #4f5a52;
-    --color-focus: #2f5d46;
+    --color-bg: var(--light-bg);
+    --color-surface: var(--light-surface);
+    --color-surface-raised: var(--light-surface-raised);
+    --color-border: var(--light-border);
+    --color-accent-light: var(--light-accent-strong);
+    --color-text: var(--light-text);
+    --color-text-muted: var(--light-text-muted);
+    --color-focus: var(--light-accent-strong);
   }
 }
