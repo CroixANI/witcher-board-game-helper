@@ -18,9 +18,13 @@ export type SafeStorage = {
 /**
  * Функция **самодостаточна**: язык интерфейса передаёт её в inline-скрипт `<head>` через
  * `toString()` (см. `ui-locale.ts`), поэтому всё нужное — внутри неё, без переменных модуля.
+ *
+ * `probeWrites = false` — не проверять запись при создании: хранилище, в которое нельзя писать
+ * (переполнение), остаётся доступным для чтения, а первая неудачная запись переводит его в память.
  */
 export function createSafeStorage(
   getBackend: () => StorageBackend | undefined = () => globalThis.localStorage,
+  probeWrites = true,
 ): SafeStorage {
   const PROBE_KEY = 'twow:probe';
 
@@ -28,8 +32,10 @@ export function createSafeStorage(
     try {
       const candidate = getBackend();
       if (!candidate) return undefined;
-      candidate.setItem(PROBE_KEY, '1');
-      candidate.removeItem(PROBE_KEY);
+      if (probeWrites) {
+        candidate.setItem(PROBE_KEY, '1');
+        candidate.removeItem(PROBE_KEY);
+      }
       return candidate;
     } catch {
       return undefined;

@@ -96,6 +96,40 @@ describe('safeStorage: хранилище недоступно → работа 
     expect(storage.get('a')).toBeNull();
   });
 
+  it('по умолчанию хранилище без записи считается недоступным (проба записи)', () => {
+    const backend = mapBackend();
+    backend.data.set('k', 'saved');
+    backend.setItem = throwing.setItem;
+    const storage = createSafeStorage(() => backend);
+    expect(storage.persistent).toBe(false);
+    expect(storage.get('k')).toBeNull();
+  });
+
+  it('probeWrites = false: при переполнении чтение работает, запись уходит в память', () => {
+    const backend = mapBackend();
+    backend.data.set('k', 'saved');
+    const setItem = vi.fn(throwing.setItem);
+    backend.setItem = setItem;
+    const storage = createSafeStorage(() => backend, false);
+    expect(setItem).not.toHaveBeenCalled(); // без пробы записи
+    expect(storage.persistent).toBe(true);
+    expect(storage.get('k')).toBe('saved');
+
+    storage.set('k', 'new');
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(storage.persistent).toBe(false);
+    expect(storage.get('k')).toBe('new');
+    expect(backend.data.get('k')).toBe('saved');
+  });
+
+  it('probeWrites = false: недоступный backend всё так же даёт память', () => {
+    const storage = createSafeStorage(() => throwing, false);
+    expect(storage.get('k')).toBeNull();
+    expect(storage.persistent).toBe(false);
+    storage.set('k', 'v');
+    expect(storage.get('k')).toBe('v');
+  });
+
   it('сбой на чтении тоже переключает в память', () => {
     const backend = mapBackend();
     const storage = createSafeStorage(() => backend);

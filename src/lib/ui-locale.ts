@@ -113,8 +113,14 @@ export interface UiLocaleHost {
   readonly localStorage?: StorageBackend | undefined;
 }
 
-/** Фабрика хранилища; в рантайм передаётся `createSafeStorage` (в т. ч. в inline-скрипт). */
-export type UiStorageFactory = (getBackend: () => StorageBackend | undefined) => SafeStorage;
+/**
+ * Фабрика хранилища; в рантайм передаётся `createSafeStorage` (в т. ч. в inline-скрипт).
+ * Рантайм вызывает её с `probeWrites = false`: переполненное хранилище не прячет сохранённый язык.
+ */
+export type UiStorageFactory = (
+  getBackend: () => StorageBackend | undefined,
+  probeWrites?: boolean,
+) => SafeStorage;
 
 export interface UiLocaleRuntime {
   readonly locale: string;
@@ -143,7 +149,7 @@ export function installUiLocale(
   const isLocale = (value: unknown): value is string =>
     typeof value === 'string' && cfg.locales.includes(value);
 
-  const storage = createStorage(() => host.localStorage);
+  const storage = createStorage(() => host.localStorage, false);
   const stored = storage.get(cfg.storageKey);
   let primary = '';
   try {
@@ -173,7 +179,10 @@ export function installUiLocale(
       for (const pair of (el.getAttribute('data-i18n-attr') ?? '').split(/\s+/)) {
         const sep = pair.indexOf(':');
         const value = sep > 0 ? strings[pair.slice(sep + 1)] : undefined;
-        if (value !== undefined) el.setAttribute(pair.slice(0, sep), value);
+        if (value === undefined) continue;
+        el.setAttribute(pair.slice(0, sep), value);
+        // Язык локализованных атрибутов (aria-label, тексты статуса офлайна) — язык словаря.
+        el.lang = dict.textLang;
       }
     });
     const site = strings['site.name'] ?? '';
@@ -184,13 +193,33 @@ export function installUiLocale(
     if (el) el.value = locale;
   };
 
-  const setLocale = (next: string) => {
-    if (!isLocale(next)) return;
+  const show = (next: string) => {
     locale = next;
-    // Не сохранилось — язык всё равно сменится до перезагрузки.
-    storage.set(cfg.storageKey, next);
     apply();
     doc.dispatchEvent(new CustomEvent(cfg.eventName, { detail: next }));
+  };
+
+  const setLocale = (next: string) => {
+    if (!isLocale(next)) return;
+    // Не сохранилось — язык всё равно сменится до перезагрузки.
+    storage.set(cfg.storageKey, next);
+    show(next);
+  };
+
+  /**
+   * Возврат из bfcache: скрипты не перезапускаются, а язык могли сменить в другой вкладке.
+   * Сохранённый выбор только читается; без валидного выбора остаётся язык документа.
+   */
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (!event.persisted) return;
+    const saved = storage.get(cfg.storageKey);
+    if (isLocale(saved) && saved !== locale) {
+      show(saved);
+      return;
+    }
+    // Браузер мог восстановить в селекте значение из истории.
+    const el = select();
+    if (el && el.value !== locale) el.value = locale;
   };
 
   const mount = () => {
@@ -198,10 +227,12 @@ export function installUiLocale(
       apply();
       const el = select();
       el?.addEventListener('change', () => setLocale(el.value));
+      doc.defaultView?.addEventListener('pageshow', onPageShow);
+      // Селект показывается, только когда словарь применён и смена языка подключена.
+      root.setAttribute('data-ui-ready', '');
     } finally {
       // Даже при сбое страница не должна остаться со спрятанными строками.
       root.removeAttribute('data-ui-pending');
-      root.setAttribute('data-ui-ready', '');
     }
   };
 

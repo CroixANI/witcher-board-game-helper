@@ -32,6 +32,8 @@ function testConfig(overrides: Partial<UiRuntimeConfig> = {}): UiRuntimeConfig {
       'nav.setup': `<b>setup-${locale}</b>`,
       'shell.navLabel': `nav-${locale}`,
       'shell.localeLabel': `locale-${locale}`,
+      'offline.ready': `ready-${locale}`,
+      'offline.offline': `offline-${locale}`,
     },
   });
   return {
@@ -91,7 +93,21 @@ function renderShell() {
       <option value="ru">ru</option><option value="en">en</option><option value="pl">pl</option>
     </select>
     <span data-i18n="missing.key">ssr-missing</span>
+    <p id="offline" data-text-ready="ssr" data-text-offline="ssr"
+      data-i18n-attr="data-text-ready:offline.ready data-text-offline:offline.offline"></p>
+    <p id="untranslated" data-i18n-attr="title:missing.key"></p>
     <div id="wizard">состояние мастера</div>`;
+}
+
+const view = () => document.defaultView!;
+
+/** Слушатели `window` от рантаймов прошлых тестов иначе реагировали бы на `pageshow`. */
+const spyWindowListeners = () => vi.spyOn(view(), 'addEventListener');
+let windowListeners: ReturnType<typeof spyWindowListeners>;
+
+/** Возврат на страницу из истории: `persisted = true` — страница из bfcache. */
+function pageShow(persisted: boolean) {
+  view().dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
 }
 
 beforeEach(() => {
@@ -99,9 +115,14 @@ beforeEach(() => {
     root().removeAttribute(attr);
   }
   renderShell();
+  windowListeners = spyWindowListeners();
 });
 
 afterEach(() => {
+  for (const [type, listener] of windowListeners.mock.calls) {
+    view().removeEventListener(type, listener);
+  }
+  windowListeners.mockRestore();
   document.body.replaceChildren();
 });
 
@@ -164,6 +185,8 @@ describe('выбор языка', () => {
     expect(factory).toHaveBeenCalledTimes(1);
     expect(factory.mock.calls[0]?.[0]).toBeTypeOf('function');
     expect(factory.mock.calls[0]?.[0]?.()).toBe(storage);
+    // Без пробы записи: переполненное хранилище не прячет сохранённый язык.
+    expect(factory.mock.calls[0]?.[1]).toBe(false);
     expect(runtime.locale).toBe('pl');
     runtime.setLocale('en');
     expect(storage.data.get('test:ui-locale')).toBe('en');
@@ -182,6 +205,22 @@ describe('выбор языка', () => {
     };
     expect(install(testConfig(), broken).locale).toBe('en');
   });
+
+  it('переполненное хранилище: сохранённый язык главнее браузерного, смена на месте работает', () => {
+    const storage = memoryStorage({ 'test:ui-locale': 'pl' });
+    const setItem = vi.fn(throwingStorage.setItem);
+    const runtime = install(testConfig(), host('ru-RU', { ...storage, setItem }));
+    expect(runtime.locale).toBe('pl');
+    runtime.mount();
+    expect(document.querySelector('[data-i18n="nav.setup"]')!.textContent).toBe('<b>setup-pl</b>');
+
+    runtime.setLocale('en');
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(runtime.locale).toBe('en');
+    expect(root().dataset['uiLocale']).toBe('en');
+    expect(document.querySelector('[data-i18n="nav.setup"]')!.textContent).toBe('<b>setup-en</b>');
+    expect(document.querySelector('select')!.value).toBe('en');
+  });
 });
 
 describe('применение словаря', () => {
@@ -197,6 +236,24 @@ describe('применение словаря', () => {
     expect(root().hasAttribute('data-ui-ready')).toBe(true);
   });
 
+  it('сбой применения: строки не остаются спрятанными, но data-ui-ready не ставится', () => {
+    const cfg = testConfig();
+    const broken = {
+      textLang: 'pl',
+      get strings(): never {
+        throw new Error('сломанный словарь');
+      },
+    };
+    const runtime = install(
+      { ...cfg, dictionaries: { ...cfg.dictionaries, pl: broken } },
+      host('pl-PL'),
+    );
+    expect(root().hasAttribute('data-ui-pending')).toBe(true);
+    expect(() => runtime.mount()).toThrow('сломанный словарь');
+    expect(root().hasAttribute('data-ui-pending')).toBe(false);
+    expect(root().hasAttribute('data-ui-ready')).toBe(false);
+  });
+
   it('текст — через textContent, атрибуты, заголовок, селект; неизвестные ключи не трогает', () => {
     install(testConfig(), host('pl-PL')).mount();
     const label = document.querySelector('[data-i18n="nav.setup"]')!;
@@ -209,6 +266,26 @@ describe('применение словаря', () => {
     expect(document.title).toBe('Страница · site-pl');
     expect(document.querySelector('select')!.value).toBe('pl');
     expect(root().getAttribute('lang')).toBeNull();
+  });
+
+  it('элементы с локализованными атрибутами получают lang словаря: nav, select, офлайн', () => {
+    const runtime = install(testConfig(), host('pl-PL'));
+    runtime.mount();
+    const nav = document.querySelector('nav')!;
+    const select = document.querySelector('select')!;
+    const offline = document.getElementById('offline')!;
+    expect(nav.lang).toBe('pl');
+    expect(select.lang).toBe('pl');
+    expect(select.getAttribute('aria-label')).toBe('locale-pl');
+    expect(offline.lang).toBe('pl');
+    expect(offline.dataset['textReady']).toBe('ready-pl');
+    expect(offline.dataset['textOffline']).toBe('offline-pl');
+    // Ни один атрибут не переведён — lang не навязывается.
+    expect(document.getElementById('untranslated')!.hasAttribute('lang')).toBe(false);
+
+    runtime.setLocale('en');
+    expect([nav.lang, select.lang, offline.lang]).toEqual(['en', 'en', 'en']);
+    expect(offline.dataset['textReady']).toBe('ready-en');
   });
 
   it('на главной заголовок — имя сайта, lang документа — язык текста словаря', () => {
@@ -246,6 +323,70 @@ describe('применение словаря', () => {
     runtime.setLocale('de');
     expect(runtime.locale).toBe('pl');
     expect(root().dataset['uiLocale']).toBe('pl');
+  });
+});
+
+describe('возврат из bfcache (pageshow)', () => {
+  function mounted(saved: string) {
+    const storage = memoryStorage({ 'test:ui-locale': saved });
+    const runtime = install(testConfig(), host('ru-RU', storage));
+    runtime.mount();
+    const setItem = vi.spyOn(storage, 'setItem');
+    const listener = vi.fn();
+    document.addEventListener('test:ui-locale', listener);
+    return { storage, runtime, setItem, listener };
+  }
+
+  it('язык сменили в другой вкладке: применить, послать событие, не писать в хранилище', () => {
+    const { storage, runtime, setItem, listener } = mounted('pl');
+    storage.data.set('test:ui-locale', 'en');
+    pageShow(true);
+
+    expect(runtime.locale).toBe('en');
+    expect(root().dataset['uiLocale']).toBe('en');
+    expect(document.querySelector('[data-i18n="nav.setup"]')!.textContent).toBe('<b>setup-en</b>');
+    expect(document.querySelector('select')!.value).toBe('en');
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect((listener.mock.calls[0]![0] as CustomEvent).detail).toBe('en');
+    expect(setItem).not.toHaveBeenCalled();
+    document.removeEventListener('test:ui-locale', listener);
+  });
+
+  it('обычная загрузка (persisted = false) не перечитывает язык', () => {
+    const { storage, runtime, listener } = mounted('pl');
+    storage.data.set('test:ui-locale', 'en');
+    pageShow(false);
+    expect(runtime.locale).toBe('pl');
+    expect(listener).not.toHaveBeenCalled();
+    document.removeEventListener('test:ui-locale', listener);
+  });
+
+  it('нет валидного сохранённого выбора — язык документа не стирается', () => {
+    const { storage, runtime, setItem, listener } = mounted('pl');
+    const changes = [() => storage.data.set('test:ui-locale', 'de'), () => storage.data.clear()];
+    for (const change of changes) {
+      change();
+      pageShow(true);
+      expect(runtime.locale).toBe('pl');
+      expect(root().dataset['uiLocale']).toBe('pl');
+      expect(document.querySelector('[data-i18n="nav.setup"]')!.textContent).toBe(
+        '<b>setup-pl</b>',
+      );
+    }
+    expect(listener).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    document.removeEventListener('test:ui-locale', listener);
+  });
+
+  it('язык не менялся, а браузер восстановил селект из истории — селект синхронизируется', () => {
+    const { runtime, listener } = mounted('pl');
+    const select = document.querySelector('select')!;
+    select.value = 'ru';
+    pageShow(true);
+    expect(runtime.locale).toBe('pl');
+    expect(select.value).toBe('pl');
+    expect(listener).not.toHaveBeenCalled();
+    document.removeEventListener('test:ui-locale', listener);
   });
 });
 
