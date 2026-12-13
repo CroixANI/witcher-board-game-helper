@@ -1,5 +1,6 @@
 // PWA и работа offline после первого визита (SPEC 12.5, ROADMAP R6.1).
 import { expect, test, type Page } from '@playwright/test';
+import { UI_DICTIONARIES } from '../../src/lib/ui-locale';
 
 const BASE = '/witcher-board-game-helper/';
 
@@ -79,77 +80,88 @@ test('manifest валиден, все иконки отдаются 200 и ме�
   );
 });
 
-test('после первого визита в offline открываются маршруты, wizard, /board/, ZoneSheet и поиск FAQ', async ({
-  page,
-  context,
-}) => {
-  // Первый визит онлайн — прогрев Service Worker и precache.
-  await page.goto('./');
-  await waitForServiceWorkerControl(page);
+// Индикатор offline и заголовок главной — строки локализуемой оболочки: язык интерфейса
+// зафиксирован (браузер ru-RU), ожидаемые строки — из русского словаря. Внутренние разделы
+// всегда русские, их литералы не зависят от языка интерфейса.
+test.describe('язык интерфейса ru (браузер ru-RU)', () => {
+  test.use({ locale: 'ru-RU' });
+  const ru = UI_DICTIONARIES.ru.strings;
 
-  const indicator = page.locator('[data-offline-status]');
-  await expect(indicator).toBeVisible();
-  await expect(indicator).toHaveText('Работает offline ✓');
-
-  // Переходим в режим Offline: ни один из маршрутов ниже ещё не посещался.
-  await context.setOffline(true);
-  try {
-    // 1. Wizard подготовки
-    await page.goto('setup/');
-    await hydrated(page);
-    await expect(page.locator('[data-offline-status]')).toContainText('Работает offline ✓');
-    await page.getByRole('button', { name: '2 игрока' }).click();
-    await expect(page.getByRole('heading', { level: 2 })).toContainText('Игровое поле');
-
-    // 2. Wizard хода (число игроков подхватилось из подготовки)
-    await page.goto('turn/');
-    await hydrated(page);
-    await page.getByRole('button', { name: /Волк/ }).click();
-    await expect(page.getByRole('heading', { level: 2 })).toContainText('Ваш ход');
-
-    // 3. Остальные статические разделы, включая /board/ и /turn/not-my-turn/
-    for (const [path, heading] of [
-      ['turn/not-my-turn/', 'Не мой ход'],
-      ['board/', 'Поле'],
-      ['reference/', 'Справочник'],
-      ['rules/', 'Правила'],
-      ['about/', 'О проекте'],
-    ] as const) {
-      await page.goto(path);
-      await expect(page.getByRole('heading', { level: 1 }), path).toContainText(heading);
-    }
-
-    // 4. ZoneSheet работает offline
-    await page.goto('rules/card-cost/');
-    await hydrated(page);
-    await page.locator('a.zone-link[data-zone="z-action-row-minus1"]').click();
-    const sheet = page.getByRole('dialog', { name: 'Дальняя ячейка ряда (−1)' });
-    await expect(sheet).toBeVisible();
-    await expect(sheet.locator('[data-highlight="z-action-row-minus1"]')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
-
-    // 5. Поиск FAQ (Pagefind) и фильтр по query-параметру работают offline
-    await page.goto('faq/?phase=battle');
-    await hydrated(page);
-    await expect(
-      page.getByRole('group', { name: 'Фаза' }).getByRole('button', { name: 'Битва', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
-
-    await page.getByRole('button', { name: 'Все' }).first().click();
-    await page.getByLabel('Поиск по FAQ и полю').fill('медитация');
-    const faqLink = page
-      .locator('.faq-search__results')
-      .getByRole('link', { name: 'Можно ли выиграть, получив последний трофей медитацией?' });
-    await expect(faqLink).toBeVisible();
-    await faqLink.click();
-    await expect(page).toHaveURL(/\/faq\/meditation-last-trophy\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('медитацией');
-
-    // 6. Главная (start_url) также открывается offline
+  test('после первого визита в offline открываются маршруты, wizard, /board/, ZoneSheet и поиск FAQ', async ({
+    page,
+    context,
+  }) => {
+    // Первый визит онлайн — прогрев Service Worker и precache.
     await page.goto('./');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Ведьмак: Старый мир');
-  } finally {
-    await context.setOffline(false);
-  }
+    await waitForServiceWorkerControl(page);
+    await expect(page.locator('html')).toHaveAttribute('data-ui-locale', 'ru');
+
+    const indicator = page.locator('[data-offline-status]');
+    await expect(indicator).toBeVisible();
+    await expect(indicator).toHaveText(ru['offline.ready']);
+
+    // Переходим в режим Offline: ни один из маршрутов ниже ещё не посещался.
+    await context.setOffline(true);
+    try {
+      // 1. Wizard подготовки
+      await page.goto('setup/');
+      await hydrated(page);
+      await expect(page.locator('[data-offline-status]')).toContainText(ru['offline.ready']);
+      await page.getByRole('button', { name: '2 игрока' }).click();
+      await expect(page.getByRole('heading', { level: 2 })).toContainText('Игровое поле');
+
+      // 2. Wizard хода (число игроков подхватилось из подготовки)
+      await page.goto('turn/');
+      await hydrated(page);
+      await page.getByRole('button', { name: /Волк/ }).click();
+      await expect(page.getByRole('heading', { level: 2 })).toContainText('Ваш ход');
+
+      // 3. Остальные статические разделы, включая /board/ и /turn/not-my-turn/
+      for (const [path, heading] of [
+        ['turn/not-my-turn/', 'Не мой ход'],
+        ['board/', 'Поле'],
+        ['reference/', 'Справочник'],
+        ['rules/', 'Правила'],
+        ['about/', 'О проекте'],
+      ] as const) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 }), path).toContainText(heading);
+      }
+
+      // 4. ZoneSheet работает offline
+      await page.goto('rules/card-cost/');
+      await hydrated(page);
+      await page.locator('a.zone-link[data-zone="z-action-row-minus1"]').click();
+      const sheet = page.getByRole('dialog', { name: 'Дальняя ячейка ряда (−1)' });
+      await expect(sheet).toBeVisible();
+      await expect(sheet.locator('[data-highlight="z-action-row-minus1"]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+
+      // 5. Поиск FAQ (Pagefind) и фильтр по query-параметру работают offline
+      await page.goto('faq/?phase=battle');
+      await hydrated(page);
+      await expect(
+        page
+          .getByRole('group', { name: 'Фаза' })
+          .getByRole('button', { name: 'Битва', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      await page.getByRole('button', { name: 'Все' }).first().click();
+      await page.getByLabel('Поиск по FAQ и полю').fill('медитация');
+      const faqLink = page
+        .locator('.faq-search__results')
+        .getByRole('link', { name: 'Можно ли выиграть, получив последний трофей медитацией?' });
+      await expect(faqLink).toBeVisible();
+      await faqLink.click();
+      await expect(page).toHaveURL(/\/faq\/meditation-last-trophy\/$/);
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('медитацией');
+
+      // 6. Главная (start_url) также открывается offline
+      await page.goto('./');
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(ru['home.heading']);
+    } finally {
+      await context.setOffline(false);
+    }
+  });
 });

@@ -87,6 +87,11 @@ svg {
   border: 0;
 }
 
+/* Пометки «раздел на русском» (RuMark, заметка в BaseLayout) — только при нерусском интерфейсе. */
+html[data-ui-locale='ru'] [data-ru-mark] {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

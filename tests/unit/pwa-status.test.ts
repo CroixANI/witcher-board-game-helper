@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 // Индикатор offline-готовности в футере (SPEC 12.5, ROADMAP R6.1).
 import { describe, expect, it, vi } from 'vitest';
-import {
-  initOfflineStatus,
-  OFFLINE_ACTIVE_TEXT,
-  OFFLINE_READY_TEXT,
-  type OfflineStatusEnv,
-} from '../../src/lib/pwa-status';
+import { initOfflineStatus, type OfflineStatusEnv } from '../../src/lib/pwa-status';
+import { UI_SSR_STRINGS } from '../../src/lib/ui-locale';
+
+// Тексты берутся из data-атрибутов элемента (их заполняет словарь интерфейса).
+const OFFLINE_READY_TEXT = UI_SSR_STRINGS['offline.ready'];
+const OFFLINE_ACTIVE_TEXT = UI_SSR_STRINGS['offline.offline'];
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -22,6 +22,7 @@ function makeEnv(online = true) {
   let currentOnline = online;
   const ready = deferred<Pick<ServiceWorkerRegistration, 'active'>>();
   const listeners = new Set<() => void>();
+  const localeListeners = new Set<() => void>();
   const env: OfflineStatusEnv = {
     serviceWorker: { ready: ready.promise },
     isOnline: () => currentOnline,
@@ -29,14 +30,22 @@ function makeEnv(online = true) {
       listeners.add(handler);
       return () => listeners.delete(handler);
     },
+    onLocaleChange: (handler) => {
+      localeListeners.add(handler);
+      return () => localeListeners.delete(handler);
+    },
   };
   return {
     env,
     ready,
     listeners,
+    localeListeners,
     setOnline(next: boolean) {
       currentOnline = next;
       for (const listener of listeners) listener();
+    },
+    changeLocale() {
+      for (const listener of localeListeners) listener();
     },
   };
 }
@@ -44,6 +53,8 @@ function makeEnv(online = true) {
 function makeEl() {
   const el = document.createElement('p');
   el.hidden = true;
+  el.dataset['textReady'] = OFFLINE_READY_TEXT;
+  el.dataset['textOffline'] = OFFLINE_ACTIVE_TEXT;
   return el;
 }
 
@@ -74,6 +85,26 @@ describe('initOfflineStatus', () => {
 
     stop();
     expect(listeners.size).toBe(0);
+  });
+
+  it('при смене языка перерисовывается текстами из обновлённых атрибутов', async () => {
+    const el = makeEl();
+    const { env, ready, setOnline, changeLocale, localeListeners } = makeEnv(true);
+
+    const stop = initOfflineStatus(el, env);
+    ready.resolve({ active: {} as ServiceWorker });
+    await flushMicrotasks();
+    expect(localeListeners.size).toBe(1);
+
+    el.dataset['textReady'] = 'ready-pl';
+    el.dataset['textOffline'] = 'offline-pl';
+    changeLocale();
+    expect(el.textContent).toBe('ready-pl');
+    setOnline(false);
+    expect(el.textContent).toBe('offline-pl');
+
+    stop();
+    expect(localeListeners.size).toBe(0);
   });
 
   it('сразу показывает offline-текст, если сеть уже отсутствует при активации SW', async () => {

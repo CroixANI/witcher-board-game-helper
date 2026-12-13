@@ -1,0 +1,52 @@
+---
+// Пометка «раздел на русском» у ссылки на русскую страницу (карточка t_0c46d115).
+// Видна только при нерусском языке интерфейса: правило `[data-ru-mark]` в global.css.
+// Короткий бейдж скрыт от скринридера, вместо него — полная подпись.
+import { UI_SSR_STRINGS as s } from '../lib/ui-locale';
+
+interface Props {
+  /** Бейдж в углу ссылки (таббар): не занимает места в строке. Родитель — `position: relative`. */
+  corner?: boolean;
+}
+
+const { corner = false } = Astro.props;
+---
+
+<span class:list={['ru-mark', { 'ru-mark--corner': corner }]} data-ru-mark>
+  <span aria-hidden="true" data-i18n="ruMark.badge">
+    {s['ruMark.badge']}
+  </span>
+  <span class="visually-hidden" data-i18n="ruMark.label">
+    {s['ruMark.label']}
+  </span>
+</span>
+
+<style>
+  .ru-mark {
+    display: inline-flex;
+    margin-left: 0.4em;
+    vertical-align: middle;
+  }
+
+  .ru-mark > [aria-hidden='true'] {
+    padding: 0 0.3em;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+  }
+
+  .ru-mark--corner {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    margin: 0;
+  }
+
+  .ru-mark--corner > [aria-hidden='true'] {
+    font-size: 0.6rem;
+    line-height: 1.2;
+  }
+</style>
