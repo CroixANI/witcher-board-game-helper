@@ -1,0 +1,16 @@
+---
+// Страница «не найдено» на языке интерфейса (src/lib/ui-locale.ts); без JS — русская.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { UI_SSR_STRINGS as s } from '../lib/ui-locale';
+import { url } from '../lib/url';
+---
+
+<BaseLayout title="404">
+  <h1 data-i18n="notFound.heading">{s['notFound.heading']}</h1>
+  <p data-i18n="notFound.message">{s['notFound.message']}</p>
+  <p>
+    <a href={url()} data-i18n="notFound.home">
+      {s['notFound.home']}
+    </a>
+  </p>
+</BaseLayout>

@@ -64,6 +64,10 @@ export interface UiStrings {
   'ruMark.label': string;
   /** Заметка вверху русского раздела. */
   'ruMark.pageNote': string;
+  /** Страница 404 (src/pages/404.astro). */
+  'notFound.heading': string;
+  'notFound.message': string;
+  'notFound.home': string;
   'home.heading': string;
   'home.lead': string;
   'home.setup.title': string;
