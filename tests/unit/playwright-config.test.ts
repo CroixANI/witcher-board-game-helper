@@ -12,16 +12,19 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+type Env = { E2E_PORT?: string; CI?: string; PW_CHROMIUM_EXECUTABLE?: string };
+
 /** Свежий импорт конфига; не переданные ключи считаются отсутствующими. */
-async function load(env: { E2E_PORT?: string; CI?: string } = {}) {
+async function load(env: Env = {}) {
   vi.stubEnv('E2E_PORT', env.E2E_PORT);
   vi.stubEnv('CI', env.CI);
+  vi.stubEnv('PW_CHROMIUM_EXECUTABLE', env.PW_CHROMIUM_EXECUTABLE);
   vi.resetModules();
   const config: PlaywrightTestConfig = (await import('../../playwright.config')).default;
   return { config, server: config.webServer as WebServer };
 }
 
-async function expectPort(env: { E2E_PORT?: string; CI?: string }, port: number) {
+async function expectPort(env: Env, port: number) {
   const { config, server } = await load(env);
   const url = `http://localhost:${port}${BASE_PATH}`;
   expect(config.use?.baseURL).toBe(url);
@@ -47,6 +50,7 @@ describe('playwright.config: E2E_PORT', () => {
     ['одни нули', '0000'],
     ['больше 65535', '65536'],
     ['отрицательный', '-1'],
+    ['знак плюс', '+4321'],
     ['дробный', '4321.5'],
     ['экспонента', '4e3'],
     ['шестнадцатеричный', '0x10E1'],
@@ -68,18 +72,20 @@ describe('playwright.config: reuseExistingServer', () => {
 });
 
 describe('playwright.config: браузерные проекты', () => {
-  it('без PW_CHROMIUM_EXECUTABLE — Pixel 7 и iPhone 14, launchOptions не задан', async () => {
-    vi.stubEnv('PW_CHROMIUM_EXECUTABLE', undefined);
-    const { config } = await load();
+  it.each([
+    ['без PW_CHROMIUM_EXECUTABLE', {}],
+    ['с пустым PW_CHROMIUM_EXECUTABLE', { PW_CHROMIUM_EXECUTABLE: '' }],
+  ])('%s — Pixel 7 и iPhone 14, launchOptions не задан', async (_name, env) => {
+    const { config } = await load(env);
     expect(config.projects?.map((p) => p.name)).toEqual(['Pixel 7', 'iPhone 14']);
     expect(config.projects?.[0]?.use?.launchOptions).toBeUndefined();
   });
 
-  it('с PW_CHROMIUM_EXECUTABLE — только Pixel 7 с заданным executablePath', async () => {
+  it('с PW_CHROMIUM_EXECUTABLE — только Pixel 7 (Chromium) с заданным executablePath', async () => {
     const executablePath = '/opt/pw-browsers/chrome-headless-shell';
-    vi.stubEnv('PW_CHROMIUM_EXECUTABLE', executablePath);
-    const { config } = await load();
+    const { config } = await load({ PW_CHROMIUM_EXECUTABLE: executablePath });
     expect(config.projects?.map((p) => p.name)).toEqual(['Pixel 7']);
+    expect(config.projects?.[0]?.use?.defaultBrowserType).toBe('chromium');
     expect(config.projects?.[0]?.use?.launchOptions).toEqual({ executablePath });
   });
 });
