@@ -48,6 +48,12 @@ describe('faqQueryString', () => {
     const query = { q: 'медитация', phase: 'phase2' as const, tag: 'трофеи' };
     expect(parseFaqQuery(faqQueryString(query), tags)).toEqual(query);
   });
+
+  it('литеральный плюс в запросе кодируется как %2B и не теряется', () => {
+    const qs = faqQueryString({ q: 'атака + защита', phase: undefined, tag: undefined });
+    expect(qs).toContain('%2B');
+    expect(new URLSearchParams(qs).get('q')).toBe('атака + защита');
+  });
 });
 
 describe('filterFaq', () => {
