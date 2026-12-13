@@ -17,67 +17,73 @@ async function waitForServiceWorkerControl(page: Page) {
   });
 }
 
-test('manifest валиден, все иконки отдаются 200 и метатеги iOS на месте', async ({
-  page,
-  request,
-  baseURL,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'Pixel 7', 'проверяется один раз');
-  await page.goto('./');
+// Метатег apple-mobile-web-app-title локализуется вместе с оболочкой: язык интерфейса
+// зафиксирован (браузер ru-RU), иначе при en-US по умолчанию он переводится в «Witcher».
+test.describe('метатеги iOS (браузер ru-RU)', () => {
+  test.use({ locale: 'ru-RU' });
 
-  const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
-  expect(manifestHref).toBe(`${BASE}manifest.webmanifest`);
+  test('manifest валиден, все иконки отдаются 200 и метатеги iOS на месте', async ({
+    page,
+    request,
+    baseURL,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'Pixel 7', 'проверяется один раз');
+    await page.goto('./');
 
-  const manifestRes = await request.get(new URL(manifestHref!, baseURL!).href);
-  expect(manifestRes.status()).toBe(200);
-  const manifest = (await manifestRes.json()) as {
-    name: string;
-    short_name: string;
-    lang: string;
-    start_url: string;
-    scope: string;
-    display: string;
-    theme_color: string;
-    background_color: string;
-    icons: { src: string; sizes: string; type: string; purpose?: string }[];
-  };
+    const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
+    expect(manifestHref).toBe(`${BASE}manifest.webmanifest`);
 
-  expect(manifest).toMatchObject({
-    name: 'Ведьмак: помощник',
-    short_name: 'Ведьмак',
-    lang: 'ru',
-    start_url: BASE,
-    scope: BASE,
-    display: 'standalone',
-    theme_color: '#14201a',
-    background_color: '#0f1512',
+    const manifestRes = await request.get(new URL(manifestHref!, baseURL!).href);
+    expect(manifestRes.status()).toBe(200);
+    const manifest = (await manifestRes.json()) as {
+      name: string;
+      short_name: string;
+      lang: string;
+      start_url: string;
+      scope: string;
+      display: string;
+      theme_color: string;
+      background_color: string;
+      icons: { src: string; sizes: string; type: string; purpose?: string }[];
+    };
+
+    expect(manifest).toMatchObject({
+      name: 'Ведьмак: помощник',
+      short_name: 'Ведьмак',
+      lang: 'ru',
+      start_url: BASE,
+      scope: BASE,
+      display: 'standalone',
+      theme_color: '#14201a',
+      background_color: '#0f1512',
+    });
+    expect(manifest.icons.map((i) => `${i.sizes}:${i.purpose ?? ''}`)).toEqual(
+      expect.arrayContaining(['192x192:any', '512x512:any', '512x512:maskable']),
+    );
+
+    for (const icon of manifest.icons) {
+      const iconUrl = new URL(icon.src, new URL(manifestHref!, baseURL!)).href;
+      const res = await request.get(iconUrl);
+      expect(res.status(), icon.src).toBe(200);
+      expect(res.headers()['content-type']).toContain('image/png');
+    }
+
+    // iOS «На экран Домой»
+    const appleIconHref = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+    expect(appleIconHref).toBe(`${BASE}icons/apple-touch-icon.png`);
+    const appleIconRes = await request.get(new URL(appleIconHref!, baseURL!).href);
+    expect(appleIconRes.status()).toBe(200);
+    expect(appleIconRes.headers()['content-type']).toContain('image/png');
+
+    await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute(
+      'content',
+      'yes',
+    );
+    await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
+      'content',
+      'Ведьмак',
+    );
   });
-  expect(manifest.icons.map((i) => `${i.sizes}:${i.purpose ?? ''}`)).toEqual(
-    expect.arrayContaining(['192x192:any', '512x512:any', '512x512:maskable']),
-  );
-
-  for (const icon of manifest.icons) {
-    const iconUrl = new URL(icon.src, new URL(manifestHref!, baseURL!)).href;
-    const res = await request.get(iconUrl);
-    expect(res.status(), icon.src).toBe(200);
-    expect(res.headers()['content-type']).toContain('image/png');
-  }
-
-  // iOS «На экран Домой»
-  const appleIconHref = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
-  expect(appleIconHref).toBe(`${BASE}icons/apple-touch-icon.png`);
-  const appleIconRes = await request.get(new URL(appleIconHref!, baseURL!).href);
-  expect(appleIconRes.status()).toBe(200);
-  expect(appleIconRes.headers()['content-type']).toContain('image/png');
-
-  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute(
-    'content',
-    'yes',
-  );
-  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
-    'content',
-    'Ведьмак',
-  );
 });
 
 // Индикатор offline и заголовок главной — строки локализуемой оболочки: язык интерфейса
