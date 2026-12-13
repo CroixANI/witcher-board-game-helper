@@ -1,43 +1,44 @@
-// Словарь интерфейса: польский. Перевода пока нет — все значения временно русские строки,
-// поэтому и язык текста (`textLang`) — `ru`. См. src/lib/ui-locale.ts.
+// Словарь интерфейса: польский. Разделы с правилами, FAQ и мастерами остаются русскими —
+// ссылки на них получают RU-пометку (`ruMark.*`). См. src/lib/ui-locale.ts.
 import type { UiDictionary } from '../ui-locale';
 
 export const pl: UiDictionary = {
-  textLang: 'ru',
+  textLang: 'pl',
   strings: {
-    'site.name': 'Ведьмак: помощник',
-    'site.shortName': 'Ведьмак',
-    'site.description': 'Фанатский помощник для настольной игры «Ведьмак: Старый мир».',
-    'shell.skipLink': 'К содержимому',
-    'shell.navLabel': 'Основные разделы',
-    'shell.localeLabel': 'Язык интерфейса',
-    'nav.setup': 'Подготовка',
-    'nav.turn': 'Ход',
-    'nav.reference': 'Справка',
+    'site.name': 'Wiedźmin: pomocnik',
+    'site.shortName': 'Wiedźmin',
+    'site.description': 'Fanowski pomocnik do gry planszowej „Wiedźmin: Stary Świat”.',
+    'shell.skipLink': 'Przejdź do treści',
+    'shell.navLabel': 'Główne sekcje',
+    'shell.localeLabel': 'Język interfejsu',
+    'nav.setup': 'Przygotowanie',
+    'nav.turn': 'Tura',
+    'nav.reference': 'Kompendium',
     'nav.faq': 'FAQ',
     'footer.disclaimer':
-      'Фанатский некоммерческий проект. «Ведьмак: Старый мир» © CD PROJEKT RED, Go On Board; ' +
-      'русское издание — GaGa Games. Тексты — пересказ правил, иллюстрации — собственные схемы. ' +
-      'Номера страниц — по книге правил из коробки.',
-    'footer.board': 'Поле',
-    'footer.about': 'О проекте',
-    'offline.ready': 'Работает offline ✓',
-    'offline.offline': 'Работает offline ✓ · без сети',
+      'Fanowski projekt niekomercyjny. „Wiedźmin: Stary Świat” © CD PROJEKT RED, Go On Board; ' +
+      'wydanie rosyjskie — GaGa Games. Teksty to omówienie zasad własnymi słowami, ' +
+      'ilustracje — własne schematy. Numery stron według instrukcji z rosyjskiego wydania.',
+    'footer.board': 'Plansza',
+    'footer.about': 'O projekcie',
+    'offline.ready': 'Działa offline ✓',
+    'offline.offline': 'Działa offline ✓ · brak sieci',
     'ruMark.badge': 'RU',
-    'ruMark.label': '(раздел на русском)',
-    'ruMark.pageNote': 'Этот раздел доступен только на русском языке.',
-    'home.heading': 'Ведьмак: Старый мир',
-    'home.lead': 'Помощник за игровым столом: подготовка, ход по фазам и ответы на вопросы.',
-    'home.setup.title': 'Подготовка',
-    'home.setup.hint': 'Раскладка поля и компонентов по шагам',
-    'home.turn.title': 'Мой ход',
-    'home.turn.hint': 'Фазы I–III и битва с подсказками',
-    'home.notMyTurn.title': 'Не мой ход',
-    'home.notMyTurn.hint': 'Что может понадобиться, пока ходят другие',
-    'home.more': 'Ещё:',
-    'home.more.board': 'Поле',
-    'home.more.reference': 'Справочник',
-    'home.more.rules': 'Правила',
+    'ruMark.label': '(sekcja po rosyjsku)',
+    'ruMark.pageNote': 'Ta sekcja jest dostępna tylko w języku rosyjskim.',
+    'home.heading': 'Wiedźmin: Stary Świat',
+    'home.lead':
+      'Pomocnik przy stole: przygotowanie gry, tura faza po fazie i odpowiedzi na pytania.',
+    'home.setup.title': 'Przygotowanie',
+    'home.setup.hint': 'Rozkładanie planszy i elementów krok po kroku',
+    'home.turn.title': 'Moja tura',
+    'home.turn.hint': 'Podpowiedzi do faz I–III i walki',
+    'home.notMyTurn.title': 'Nie moja tura',
+    'home.notMyTurn.hint': 'Co może się przydać, gdy grają inni',
+    'home.more': 'Więcej:',
+    'home.more.board': 'Plansza',
+    'home.more.reference': 'Kompendium',
+    'home.more.rules': 'Zasady',
     'home.more.faq': 'FAQ',
   },
 };
