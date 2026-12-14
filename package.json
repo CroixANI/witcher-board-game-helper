@@ -32,7 +32,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@fission-ai/openspec": "^2.4.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@testing-library/preact": "^3.2.6",
     "@types/node": "^26.6.11",
     "@vite-pwa/astro": "^2.0.5",
