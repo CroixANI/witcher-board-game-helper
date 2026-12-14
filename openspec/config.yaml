@@ -1,0 +1,23 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Language: ru
+  All artifacts must be written in ru. Technical terms may stay in English.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Проект: фанатский помощник для настольной игры «Ведьмак: Старый мир» (базовая игра, 2–5 игроков).
+  Статический mobile-first сайт: Astro + Preact, TypeScript, GitHub Pages. Сервера и синхронизации нет.
+  Правила проекта: CLAUDE.md и REVIEW.md. Источники правды: книга правил (главнее всего), docs/SPEC.md,
+  openspec/specs/.
+  CLI запускается как `npx openspec` (devDependency проекта, глобально не установлен).
+
+rules:
+  proposal:
+    - Указывать, что осталось вне объёма
+  specs:
+    - Факты из правил игры подтверждать номером страницы книги правил
+    - Тексты правил пересказывать своими словами, не копировать
+  tasks:
+    - Каждая группа задач включает свои тесты (Vitest, для UI-сценариев Playwright)
+    - Перед PR проходят npm run lint, check, test, build и scripts/session/e2e.sh
