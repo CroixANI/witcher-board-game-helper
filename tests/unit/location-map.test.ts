@@ -1,21 +1,31 @@
-import { existsSync, readFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse as parseYaml } from 'yaml';
-import type { z } from 'astro/zod';
-import { describe, expect, it } from 'vitest';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { validateContent } from '../../scripts/validate-content';
-import { LocationMapSchema } from '../../src/lib/content-schemas';
-import { validateLocationMap } from '../../src/lib/location-map';
-
-type LocationMap = z.output<typeof LocationMapSchema>;
-type Location = LocationMap[number];
+import { LOCATION_MAP_FILE, LocationMapSchema, type Location } from '../../src/lib/content-schemas';
+import { SKILL_RAISE_ACTION, validateLocationMap } from '../../src/lib/location-map';
 
 const root = (p: string) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const svgDir = root('src/assets/svg');
 
-/** id действия «Повышение навыка» из src/content/location-actions/. */
-const SKILL_RAISE = 'skill-raise';
-const ACTION_IDS: ReadonlySet<string> = new Set([SKILL_RAISE, 'hunt', 'elixir', 'school-training']);
+const ACTION_IDS: ReadonlySet<string> = new Set([
+  SKILL_RAISE_ACTION,
+  'hunt',
+  'elixir',
+  'school-training',
+]);
 const SCHOOL_IDS: ReadonlySet<string> = new Set(['wolf', 'cat']);
 
 const rawFixture: unknown = parseYaml(
@@ -23,17 +33,17 @@ const rawFixture: unknown = parseYaml(
 );
 
 /** Свежая копия валидной синтетической карты (тест может её портить). */
-function fixture(): LocationMap {
+function fixture(): Location[] {
   return LocationMapSchema.parse(structuredClone(rawFixture));
 }
 
-function at(map: LocationMap, id: string): Location {
+function at(map: Location[], id: string): Location {
   const loc = map.find((l) => l.id === id);
   if (!loc) throw new Error(`в фикстуре нет локации ${id}`);
   return loc;
 }
 
-const check = (map: LocationMap, schools: ReadonlySet<string> = SCHOOL_IDS) =>
+const check = (map: Location[], schools: ReadonlySet<string> = SCHOOL_IDS) =>
   validateLocationMap(map, ACTION_IDS, schools);
 
 describe('LocationMapSchema', () => {
@@ -48,7 +58,7 @@ describe('LocationMapSchema', () => {
         { id: 'beta', path: 'land' },
         { id: 'gamma', path: 'sea' },
       ],
-      actions: [{ id: SKILL_RAISE, skill: 'combat' }],
+      actions: [{ id: SKILL_RAISE_ACTION, skill: 'combat' }],
     });
     expect(at(map, 'beta').school).toBeUndefined();
     expect(at(map, 'beta').actions).toEqual([{ id: 'hunt' }]);
@@ -70,7 +80,7 @@ describe('LocationMapSchema', () => {
     ],
     [
       'неизвестный навык',
-      (l: Record<string, unknown>) => (l.actions = [{ id: SKILL_RAISE, skill: 'flying' }]),
+      (l: Record<string, unknown>) => (l.actions = [{ id: SKILL_RAISE_ACTION, skill: 'flying' }]),
     ],
     ['лишнее поле локации', (l: Record<string, unknown>) => (l.extra = true)],
     ['нет name', (l: Record<string, unknown>) => delete l.name],
@@ -87,7 +97,7 @@ describe('validateLocationMap', () => {
   });
 
   it('id повышения навыка совпадает с файлом в контенте', () => {
-    expect(existsSync(root(`src/content/location-actions/${SKILL_RAISE}.yaml`))).toBe(true);
+    expect(existsSync(root(`src/content/location-actions/${SKILL_RAISE_ACTION}.yaml`))).toBe(true);
   });
 
   it('повтор id: одна ошибка с обеими локациями, без каскада проверок графа', () => {
@@ -136,6 +146,14 @@ describe('validateLocationMap', () => {
       expect(errors[0]).toContain('Альфа');
       expect(errors[0]).toContain('omega');
     });
+
+    it('локация — сосед сама себе', () => {
+      const map = fixture();
+      at(map, 'alpha').neighbors.push({ id: 'alpha', path: 'land' });
+      const errors = check(map);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('Альфа');
+    });
   });
 
   describe('связность', () => {
@@ -147,7 +165,7 @@ describe('validateLocationMap', () => {
       expect(errors[0]).toContain('Эпсилон');
     });
 
-    it('отдельный «остров» из двух связанных локаций — ошибка с обеими', () => {
+    it('отдельный «остров» из двух связанных локаций — одна ошибка с обеими', () => {
       const map = fixture();
       map.push(
         {
@@ -166,9 +184,9 @@ describe('validateLocationMap', () => {
         },
       );
       const errors = check(map);
-      expect(errors.length).toBeGreaterThan(0);
-      expect(errors.join('\n')).toContain('Дзета');
-      expect(errors.join('\n')).toContain('Эта');
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('Дзета');
+      expect(errors[0]).toContain('Эта');
     });
   });
 
@@ -184,11 +202,11 @@ describe('validateLocationMap', () => {
 
     it('повышение навыка без skill', () => {
       const map = fixture();
-      at(map, 'alpha').actions = [{ id: SKILL_RAISE }];
+      at(map, 'alpha').actions = [{ id: SKILL_RAISE_ACTION }];
       const errors = check(map);
       expect(errors).toHaveLength(1);
       expect(errors[0]).toContain('Альфа');
-      expect(errors[0]).toContain(SKILL_RAISE);
+      expect(errors[0]).toContain(SKILL_RAISE_ACTION);
     });
 
     it('skill у действия, которое не повышает навык', () => {
@@ -245,5 +263,86 @@ describe('validate-content: карта (src/content/map/continent.yaml)', () => 
     const errors = bad('location-map-schema');
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/^map\/continent\.yaml: 0\.terrain: /);
+  });
+});
+
+describe('validate-content: карта со справочниками из src/content', () => {
+  let contentDir = '';
+  const mapFile = () => join(contentDir, LOCATION_MAP_FILE);
+  const run = () => validateContent({ contentDir, svgDir }).errors;
+  function writeMap(map: Location[]) {
+    mkdirSync(dirname(mapFile()), { recursive: true });
+    writeFileSync(mapFile(), stringifyYaml(map));
+  }
+
+  // Временное дерево: настоящий src/content не трогаем. Действия ссылаются на rules,
+  // rules — друг на друга; остальные коллекции карте не нужны.
+  beforeAll(() => {
+    contentDir = mkdtempSync(join(tmpdir(), 'location-map-'));
+    for (const dir of ['rules', 'schools', 'location-actions']) {
+      cpSync(root(`src/content/${dir}`), join(contentDir, dir), { recursive: true });
+    }
+  });
+  afterAll(() => rmSync(contentDir, { recursive: true, force: true }));
+
+  const realSchools = readdirSync(root('src/content/schools'))
+    .filter((f) => f.endsWith('.yaml'))
+    .map((f) => f.slice(0, -'.yaml'.length));
+
+  /** Синтетическая карта, где у каждой настоящей школы ровно одна локация. */
+  function mapWithRealSchools(): Location[] {
+    const map = fixture();
+    for (const loc of map) delete loc.school;
+    realSchools.forEach((school, i) => {
+      let loc = map[i];
+      if (!loc) {
+        loc = {
+          id: `extra-${i}`,
+          name: `Доп ${i}`,
+          terrain: 'forest',
+          neighbors: [{ id: 'alpha', path: 'land' }],
+          actions: [],
+        };
+        at(map, 'alpha').neighbors.push({ id: loc.id, path: 'land' });
+        map.push(loc);
+      }
+      loc.school = school;
+    });
+    return map;
+  }
+
+  it('валидная карта с настоящими действиями и школами — без ошибок', () => {
+    writeMap(mapWithRealSchools());
+    expect(run()).toEqual([]);
+  });
+
+  it('незнакомое действие и школа без локации видны в диагностике', () => {
+    const map = mapWithRealSchools();
+    const alpha = at(map, 'alpha');
+    const orphan = alpha.school ?? '';
+    delete alpha.school;
+    at(map, 'gamma').actions.push({ id: 'teleport' });
+    writeMap(map);
+    const errors = run();
+    expect(errors).toHaveLength(2);
+    expect(errors).toContainEqual(
+      expect.stringMatching(/^map\/continent\.yaml: .*Гамма.*teleport/),
+    );
+    expect(errors).toContainEqual(
+      expect.stringMatching(new RegExp(`^map/continent\\.yaml: .*школы ${orphan}\\b`)),
+    );
+  });
+
+  it('нет файла карты — проверка пропускается', () => {
+    rmSync(mapFile(), { force: true });
+    expect(run()).toEqual([]);
+  });
+
+  it('синтаксически битый YAML — одна ошибка чтения', () => {
+    mkdirSync(dirname(mapFile()), { recursive: true });
+    writeFileSync(mapFile(), '- id: alpha\n  name: [Альфа\n');
+    const errors = run();
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^map\/continent\.yaml: не читается: /);
   });
 });
