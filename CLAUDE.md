@@ -12,6 +12,11 @@
 - **Никогда не пушить в `main` и не мержить PR.** PR мержит пользователь вручную после зелёного CI.
 - Задача не завершена, пока не выполнены её критерии «Готово, когда» и общий DoD из ROADMAP.
 
+## OpenSpec
+- Новые фичи описываются через OpenSpec: `openspec/changes/<name>/` (proposal, specs, design, tasks), принятое поведение — `openspec/specs/`. Задачи такой фичи берутся из её `tasks.md`; `docs/ROADMAP.md` остаётся для задач, которые уже в нём.
+- CLI — `devDependency` проекта: `npx openspec …` (глобально не ставить; там, где скиллы пишут `openspec`, запускать так же). Скиллы — `.agents/skills/openspec*` (Antigravity, Codex) и symlinks в `.claude/skills/` (Claude).
+- Идеи на будущее — `openspec/ideas.md`.
+
 ## Источники правды (по убыванию приоритета)
 1. **Книга правил** `Vedmak_Stary_Mir__pravila_RUS.pdf` (36 стр.). Если SPEC или код расходятся с правилами — правы правила; расхождение исправить и упомянуть в PR.
 2. `docs/SPEC.md` — спецификация. Решения D1–D9 в разделе 1.1 главнее брифа.
