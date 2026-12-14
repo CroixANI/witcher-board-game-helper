@@ -1,0 +1,23 @@
+# Бета называет соседом Гамму, а Гамма Бету — нет. Граф связен в любом направлении.
+- id: alpha
+  name: 'Альфа'
+  terrain: forest
+  neighbors:
+    - { id: beta, path: land }
+    - { id: gamma, path: land }
+  actions: []
+
+- id: beta
+  name: 'Бета'
+  terrain: mountain
+  neighbors:
+    - { id: alpha, path: land }
+    - { id: gamma, path: land }
+  actions: []
+
+- id: gamma
+  name: 'Гамма'
+  terrain: forest
+  neighbors:
+    - { id: alpha, path: land }
+  actions: []

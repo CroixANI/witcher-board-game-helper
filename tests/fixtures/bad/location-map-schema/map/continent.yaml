@@ -1,0 +1,14 @@
+# terrain вне перечня forest/mountain/water.
+- id: alpha
+  name: 'Альфа'
+  terrain: desert
+  neighbors:
+    - { id: beta, path: land }
+  actions: []
+
+- id: beta
+  name: 'Бета'
+  terrain: mountain
+  neighbors:
+    - { id: alpha, path: land }
+  actions: []
