@@ -23,7 +23,7 @@
     "check:budget": "tsx scripts/check-budget.ts"
   },
   "dependencies": {
-    "preact": "^11.2.0"
+    "preact": "^11.3.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
