@@ -9,6 +9,7 @@
  * 5. Зоны поля (7б, 7в): дерево `board-zones.ts`; если коллекция `zones` не пуста — файлы и зоны
  *    совпадают 1:1 и каждый компонент лежит хотя бы в одной зоне. Пустую коллекцию допускают
  *    фикстуры; у реального контента её непустоту проверяет content.test.ts.
+ * 6. Карта `map/continent.yaml`, если файл есть: схема, затем src/lib/location-map.ts.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -20,6 +21,8 @@ import {
   COLLECTIONS,
   createSchemas,
   Id,
+  LOCATION_MAP_FILE,
+  LocationMapSchema,
   type CollectionLayout,
   type CollectionName,
   type RefCollection,
@@ -38,6 +41,7 @@ import {
   nodeIcons,
   type GraphNode,
 } from '../src/lib/graph-checks';
+import { validateLocationMap } from '../src/lib/location-map';
 import { findZoneLinks, hasZoneReference, ZONE_REFERENCE_ERROR } from '../src/lib/zone-links';
 
 export { COLLECTIONS };
@@ -93,6 +97,26 @@ function loadRaw(contentDir: string, name: CollectionName, errors: string[]): Ra
     }
   }
   return entries;
+}
+
+/** Ошибки карты Континента (один файл, а не «файл = запись»). Нет файла — проверка пропускается:
+ * данные вносит владелец (openspec add-location-map). Граф проверяется, только если прошла схема. */
+function checkLocationMap(
+  contentDir: string,
+  actionIds: ReadonlySet<string>,
+  schoolIds: ReadonlySet<string>,
+): string[] {
+  const file = LOCATION_MAP_FILE;
+  let value: unknown;
+  try {
+    value = parseYaml(readFileSync(join(contentDir, file), 'utf8'));
+  } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return [];
+    return [`${file}: не читается: ${e instanceof Error ? e.message : String(e)}`];
+  }
+  const res = LocationMapSchema.safeParse(value);
+  if (!res.success) return res.error.issues.map((i) => formatIssue(file, value, i));
+  return validateLocationMap(res.data, actionIds, schoolIds).map((e) => `${file}: ${e}`);
 }
 
 /** Значение по пути issue: отличает «поле не указано» от «поле неверное». */
@@ -189,6 +213,9 @@ export function validateContent({
     );
     for (const n of nodes) nodeIds.add(n.id);
   }
+
+  const schoolIds = new Set(raw.schools.map((e) => e.id));
+  errors.push(...checkLocationMap(contentDir, actionIds, schoolIds));
 
   if (!failed.has('setup') && !failed.has('turn')) {
     for (const { file, data } of components) {

@@ -50,6 +50,30 @@ export const COLLECTIONS = {
 
 export type CollectionName = keyof typeof COLLECTIONS;
 
+// ── карта Континента: один файл со списком локаций, а не «файл = запись» (add-location-map) ──
+/** Путь к файлу карты внутри `src/content/`. */
+export const LOCATION_MAP_FILE = 'map/continent.yaml';
+
+/** Четыре навыка ведьмака (rules/skills.md). */
+export const Skill = z.enum(['combat', 'defense', 'alchemy', 'specialization']);
+
+export const LocationSchema = z
+  .object({
+    id: Id,
+    name: z.string().min(1),
+    terrain: z.enum(['forest', 'mountain', 'water']),
+    neighbors: z.array(z.object({ id: Id, path: z.enum(['land', 'sea']) }).strict()),
+    // id из location-actions; skill — только у повышения навыка (проверяет location-map.ts)
+    actions: z.array(z.object({ id: Id, skill: Skill.optional() }).strict()),
+    school: Id.optional(), // id из schools, если это локация школы
+  })
+  .strict();
+
+/** Корень файла карты — непустой список локаций. */
+export const LocationMapSchema = z.array(LocationSchema).nonempty();
+
+export type Location = z.output<typeof LocationSchema>;
+
 const SvgFile = z.string().regex(/^[a-z0-9-]+\.svg$/);
 /** Иконка варианта или пункта чек-листа: путь от `src/assets/svg/` без `.svg` (`actions/move-joker`). */
 const IconName = z.string().regex(/^(components|actions|icons)\/[a-z0-9-]+$/);

@@ -1,0 +1,40 @@
+# Синтетическая карта для tests/unit/location-map.test.ts: не данные поля.
+# Связный граф из 4 локаций, все пути симметричны, у wolf и cat по одной школе.
+- id: alpha
+  name: 'Альфа'
+  terrain: forest
+  neighbors:
+    - { id: beta, path: land }
+    - { id: gamma, path: sea }
+  actions:
+    - { id: skill-raise, skill: combat }
+  school: wolf
+
+- id: beta
+  name: 'Бета'
+  terrain: mountain
+  neighbors:
+    - { id: alpha, path: land }
+    - { id: delta, path: land }
+  actions:
+    - { id: hunt }
+
+- id: gamma
+  name: 'Гамма'
+  terrain: water
+  neighbors:
+    - { id: alpha, path: sea }
+    - { id: delta, path: sea }
+  actions:
+    - { id: elixir }
+    - { id: skill-raise, skill: alchemy }
+
+- id: delta
+  name: 'Дельта'
+  terrain: forest
+  neighbors:
+    - { id: beta, path: land }
+    - { id: gamma, path: sea }
+  actions:
+    - { id: school-training }
+  school: cat
