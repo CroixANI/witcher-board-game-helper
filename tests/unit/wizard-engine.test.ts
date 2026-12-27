@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { parse as parseYaml } from 'yaml';
+import { LocationMapSchema } from '../../src/lib/content-schemas';
+import { WITCHER_KEY, saveWitcher } from '../../src/lib/witcher-state';
 import { describe, expect, it } from 'vitest';
 import {
   advance,
@@ -636,5 +640,81 @@ describe('toggleChecked', () => {
   it('не меняет исходный state', () => {
     toggleChecked(s0, 'bets', 0);
     expect(s0.checked).toEqual({});
+  });
+});
+
+describe('история состояния ведьмака', () => {
+  const map = LocationMapSchema.parse(
+    parseYaml(
+      readFileSync(new URL('../fixtures/location-map/continent.yaml', import.meta.url), 'utf8'),
+    ),
+  );
+  const witcher = { v: 1 as const, location: 'beta', gold: 3 };
+  const memory = () => createSafeStorage(() => undefined);
+
+  it('снимок при выходе со шага восстанавливает золото, локацию и флаги после загрузки', () => {
+    const storage = memory();
+    let s = state({ current: 'q', witcher: { ...witcher, gold: 7 }, flags: { earlier: true } });
+    s = choose(g, s, 0);
+    s = { ...s, witcher: { ...witcher, location: 'gamma', gold: 1 } };
+    saveState(storage, s);
+    expect(JSON.parse(storage.get(storageKey('turn'))!)).not.toHaveProperty('witcher');
+    s = back(g, loadState(g, 'turn', storage, map));
+    expect(s.witcher).toEqual({ ...witcher, gold: 7 });
+    expect(s.flags).toEqual({ earlier: true });
+  });
+
+  it.each(['done', 'q'])('сброс хода из %s и смена параметров сохраняют ведьмака', (current) => {
+    const storage = memory();
+    const s = state({ current, witcher, params: { players: 2, school: 'wolf' } });
+    saveState(storage, resetTurn(g, s));
+    expect(loadState(g, 'turn', storage, map).witcher).toEqual(witcher);
+    expect(forgetParam(g, s, 'school').witcher).toEqual(witcher);
+    expect(forgetParam(g, s, 'players').witcher).toEqual(witcher);
+  });
+
+  it.each(['setup', 'turn'] as const)('новая партия в %s удаляет состояние один раз', (graph) => {
+    const storage = memory();
+    saveWitcher(storage, witcher);
+    const restarted = restartAll(g, initState(g, graph));
+    saveState(storage, restarted);
+    expect(storage.get(WITCHER_KEY)).toBeNull();
+    saveWitcher(storage, witcher);
+    saveState(storage, toggleChecked(restarted, 'params', 0));
+    saveState(storage, loadState(g, graph, storage));
+    expect(JSON.parse(storage.get(WITCHER_KEY)!)).toEqual(witcher);
+    expect(storage.get(storageKey(graph))).not.toContain('newGame');
+  });
+
+  it('новая подготовка с тем же числом игроков очищает старые снимки без сброса хода', () => {
+    const storage = memory();
+    const s = choose(g, state({ current: 'q', params: { players: 2 }, witcher }), 0);
+    saveState(storage, s);
+    saveState(storage, restartAll(g, initState(g, 'setup', { players: 2 })));
+    saveState(storage, { ...initState(g, 'setup'), params: { players: 2 } });
+    const loaded = loadState(g, 'turn', storage, map);
+    expect(loaded.current).toBe(s.current);
+    expect(loaded.flags).toEqual(s.flags);
+    expect(loaded.history).toHaveLength(1);
+    expect(back(g, loaded).witcher).toBeUndefined();
+  });
+
+  it('старые и повреждённые снимки не ломают ход; без карты ключ не меняется', () => {
+    const storage = memory();
+    const s = choose(g, state({ current: 'q', witcher }), 0);
+    saveState(storage, s);
+    const raw = JSON.parse(storage.get(storageKey('turn'))!);
+    raw.history[0].witcher = { v: 1, location: 'beta', gold: -1 };
+    storage.set(storageKey('turn'), JSON.stringify(raw));
+    const loaded = loadState(g, 'turn', storage, map);
+    expect(loaded.current).toBe(s.current);
+    expect(back(g, loaded).witcher).toEqual(witcher);
+    delete raw.history[0].witcher;
+    storage.set(storageKey('turn'), JSON.stringify(raw));
+    const untracked = loadState(g, 'turn', storage);
+    expect(back(g, untracked).witcher).toBeUndefined();
+    expect(back(g, { ...untracked, witcher }).witcher).toEqual(witcher);
+    saveState(storage, untracked);
+    expect(JSON.parse(storage.get(WITCHER_KEY)!)).toEqual(witcher);
   });
 });
