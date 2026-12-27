@@ -1,11 +1,13 @@
 /**
  * Движок wizard'ов (SPEC 6): чистый TypeScript без UI и Astro.
- * Все функции чистые — возвращают новый state, исходный не меняют.
+ * Переходы возвращают новый state; saveState изменяет отметку ожидающей новой партии.
  *
  * Отличие от сигнатур SPEC 6.1: функции перехода принимают граф первым аргументом
  * (`choose(graph, state, i)`), потому что state хранит только id узлов.
  */
 import type { SafeStorage } from './safe-storage';
+import type { Location } from './content-schemas';
+import { loadWitcher, resetWitcher, saveWitcher, type WitcherState } from './witcher-state';
 
 // ── типы данных графа (структурно совместимы с узлами из content-schemas) ──
 export type GraphName = 'setup' | 'turn';
@@ -52,11 +54,17 @@ export type Graph<N extends WizardNode = WizardNode> = {
 export type Params = { players?: PlayerCount; school?: School };
 export type Flags = Record<string, boolean>;
 export type Counters = Record<string, number>;
-/** Снапшот узла на момент входа в него — для «Назад» (SPEC 6.6). */
-export type HistoryEntry = { id: string; flags: Flags; counters: Counters };
+/** Для «Назад»: флаги и счётчики узла, состояние ведьмака на момент ухода. */
+export type HistoryEntry = { id: string; flags: Flags; counters: Counters; witcher?: WitcherState };
+
+// Одноразовая отметка сброса хранилища; Symbol не сериализуется в JSON.
+// Копии state разделяют объект отметки, который saveState погашает после сброса.
+const newGame = Symbol('newGame');
 
 export type WizardState = {
   v: 1;
+  [newGame]?: { pending: boolean };
+  witcher?: WitcherState;
   graph: GraphName;
   params: Params; // переживают «Ход завершён»
   current: string;
@@ -142,9 +150,14 @@ export function skipHidden(g: Graph, s: WizardState): WizardState {
   return current === s.current ? s : { ...s, current };
 }
 
-/** Переход в `target`: текущий узел и снапшот его флагов/счётчиков уходят в history. */
+/** Переход в `target`: текущий узел, флаги, счётчики и состояние ведьмака уходят в history. */
 function move(g: Graph, from: WizardState, to: WizardState, target: string): WizardState {
-  const entry: HistoryEntry = { id: from.current, flags: from.flags, counters: from.counters };
+  const entry: HistoryEntry = {
+    id: from.current,
+    flags: from.flags,
+    counters: from.counters,
+    ...(from.witcher && { witcher: { ...from.witcher } }),
+  };
   const history = [...from.history, entry].slice(-HISTORY_LIMIT);
   nodeOf(g, target);
   return skipHidden(g, { ...to, current: target, history, updatedAt: Date.now() });
@@ -204,7 +217,7 @@ export function toggleChecked(s: WizardState, nodeId: string, index: number): Wi
   return { ...s, checked: { ...s.checked, [nodeId]: next }, updatedAt: Date.now() };
 }
 
-/** «Назад»: предыдущий узел и флаги/счётчики на момент входа в него. */
+/** «Назад»: предыдущий узел, его флаги/счётчики и ведьмак на момент ухода. */
 export function back(_g: Graph, s: WizardState): WizardState {
   const prev = s.history.at(-1);
   if (!prev) return s;
@@ -213,6 +226,7 @@ export function back(_g: Graph, s: WizardState): WizardState {
     current: prev.id,
     flags: prev.flags,
     counters: prev.counters,
+    ...(s.witcher && prev.witcher && { witcher: prev.witcher }),
     history: s.history.slice(0, -1),
     updatedAt: Date.now(),
   };
@@ -240,7 +254,11 @@ export function initState(g: Graph, graph: GraphName, params: Params = {}): Wiza
 export function resetTurn(g: Graph, s: WizardState): WizardState {
   const node = nodeOf(g, s.current);
   const target = node.type === 'end' && node.resetTo ? node.resetTo : g.entry;
-  return fresh(g, s.graph, s.params, target);
+  return {
+    ...fresh(g, s.graph, s.params, target),
+    ...(s.witcher && { witcher: s.witcher }),
+    ...(s[newGame] && { [newGame]: s[newGame] }),
+  };
 }
 
 /**
@@ -250,12 +268,16 @@ export function resetTurn(g: Graph, s: WizardState): WizardState {
 export function forgetParam(g: Graph, s: WizardState, key: keyof Params): WizardState {
   const params = { ...s.params };
   delete params[key];
-  return fresh(g, s.graph, params, g.entry);
+  return {
+    ...fresh(g, s.graph, params, g.entry),
+    ...(s.witcher && { witcher: s.witcher }),
+    ...(s[newGame] && { [newGame]: s[newGame] }),
+  };
 }
 
 /** Начать всё заново, включая параметры партии. */
 export function restartAll(g: Graph, s: WizardState): WizardState {
-  return fresh(g, s.graph, {}, g.entry);
+  return { ...fresh(g, s.graph, {}, g.entry), [newGame]: { pending: true } };
 }
 
 // ── восстановление и хранение ────────────────────────────────
@@ -338,12 +360,42 @@ export function loadParams(storage: SafeStorage): Params | undefined {
   return isRecord(shared) ? sanitizeParams(shared) : undefined;
 }
 
-export function loadState(g: Graph, graph: GraphName, storage: SafeStorage): WizardState {
-  return hydrate(g, graph, readJson(storage, storageKey(graph)), loadParams(storage));
+/** `map` включает загрузку ведьмака и проверку локаций снимков по карте. */
+export function loadState(
+  g: Graph,
+  graph: GraphName,
+  storage: SafeStorage,
+  map?: readonly Location[],
+): WizardState {
+  const state = hydrate(g, graph, readJson(storage, storageKey(graph)), loadParams(storage));
+  const witcher = map ? loadWitcher(map, storage) : undefined;
+  const history = state.history.map((entry) => {
+    const { witcher: snapshot, ...rest } = entry;
+    if (
+      !isRecord(snapshot) ||
+      snapshot.v !== 1 ||
+      typeof snapshot.location !== 'string' ||
+      !Number.isSafeInteger(snapshot.gold) ||
+      (snapshot.gold as number) < 0 ||
+      (map && (!witcher || !map.some((location) => location.id === snapshot.location)))
+    )
+      return rest;
+    return { ...rest, witcher: snapshot as WitcherState };
+  });
+  const result = { ...state, history };
+  delete result.witcher;
+  return witcher ? { ...result, witcher } : result;
 }
 
-/** Пишет state и общие параметры (их подхватывает другой wizard). */
+/** Пишет state и общие параметры; сохраняет ведьмака отдельно или удаляет при новой партии.
+ * После удаления погашает общую для копий state отметку новой партии.
+ */
 export function saveState(storage: SafeStorage, s: WizardState): void {
-  storage.set(storageKey(s.graph), JSON.stringify(s));
+  const { witcher, ...turn } = s;
+  storage.set(storageKey(s.graph), JSON.stringify(turn));
+  if (s[newGame]?.pending) {
+    resetWitcher(storage);
+    s[newGame].pending = false;
+  } else if (witcher) saveWitcher(storage, witcher);
   storage.set(PARAMS_KEY, JSON.stringify(s.params));
 }
