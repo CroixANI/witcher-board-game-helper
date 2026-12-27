@@ -683,6 +683,8 @@ describe('история состояния ведьмака', () => {
     saveState(storage, toggleChecked(restarted, 'params', 0));
     expect(storage.get(WITCHER_KEY)).toBeNull();
     saveWitcher(storage, witcher);
+    saveState(storage, toggleChecked(restarted, 'params', 0));
+    expect(JSON.parse(storage.get(WITCHER_KEY)!)).toEqual(witcher);
     saveState(storage, loadState(g, graph, storage));
     expect(JSON.parse(storage.get(WITCHER_KEY)!)).toEqual(witcher);
     expect(storage.get(storageKey(graph))).not.toContain('newGame');
