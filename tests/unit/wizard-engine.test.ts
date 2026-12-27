@@ -676,14 +676,24 @@ describe('история состояния ведьмака', () => {
   it.each(['setup', 'turn'] as const)('новая партия в %s удаляет состояние один раз', (graph) => {
     const storage = memory();
     saveWitcher(storage, witcher);
-    const restarted = restartAll(g, initState(g, graph));
+    const restarted = restartAll(g, { ...initState(g, graph), witcher });
+    expect(restarted.witcher).toBeUndefined();
     saveState(storage, restarted);
     expect(storage.get(WITCHER_KEY)).toBeNull();
-    saveWitcher(storage, witcher);
     saveState(storage, toggleChecked(restarted, 'params', 0));
+    expect(storage.get(WITCHER_KEY)).toBeNull();
+    saveWitcher(storage, witcher);
     saveState(storage, loadState(g, graph, storage));
     expect(JSON.parse(storage.get(WITCHER_KEY)!)).toEqual(witcher);
     expect(storage.get(storageKey(graph))).not.toContain('newGame');
+  });
+
+  it('отметка новой партии не сохраняется при загрузке подготовки', () => {
+    const storage = memory();
+    saveState(storage, restartAll(g, initState(g, 'setup')));
+    saveWitcher(storage, witcher);
+    saveState(storage, loadState(g, 'setup', storage, map));
+    expect(JSON.parse(storage.get(WITCHER_KEY)!)).toEqual(witcher);
   });
 
   it('новая подготовка с тем же числом игроков очищает старые снимки без сброса хода', () => {
@@ -696,8 +706,26 @@ describe('история состояния ведьмака', () => {
     expect(loaded.current).toBe(s.current);
     expect(loaded.flags).toEqual(s.flags);
     expect(loaded.history).toHaveLength(1);
-    expect(back(g, loaded).witcher).toBeUndefined();
+    expect(loaded.history[0]).not.toHaveProperty('witcher');
+    const currentWitcher = { ...witcher, location: 'gamma', gold: 9 };
+    expect(back(g, { ...loaded, witcher: currentWitcher }).witcher).toEqual(currentWitcher);
   });
+
+  it.each([null, 'invalid', { v: 1, location: 'missing', gold: 3 }])(
+    'отбрасывает повреждённый снимок %s',
+    (snapshot) => {
+      const storage = memory();
+      const s = choose(g, state({ current: 'q', witcher }), 0);
+      saveState(storage, s);
+      const raw = JSON.parse(storage.get(storageKey('turn'))!);
+      raw.history[0].witcher = snapshot;
+      storage.set(storageKey('turn'), JSON.stringify(raw));
+      const loaded = loadState(g, 'turn', storage, map);
+      expect(loaded.current).toBe(s.current);
+      expect(loaded.history[0]).not.toHaveProperty('witcher');
+      expect(back(g, loaded).witcher).toEqual(witcher);
+    },
+  );
 
   it('старые и повреждённые снимки не ломают ход; без карты ключ не меняется', () => {
     const storage = memory();

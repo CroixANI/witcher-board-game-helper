@@ -1,6 +1,6 @@
 /**
  * Движок wizard'ов (SPEC 6): чистый TypeScript без UI и Astro.
- * Все функции чистые — возвращают новый state, исходный не меняют.
+ * Переходы возвращают новый state; saveState изменяет отметку ожидающей новой партии.
  *
  * Отличие от сигнатур SPEC 6.1: функции перехода принимают граф первым аргументом
  * (`choose(graph, state, i)`), потому что state хранит только id узлов.
@@ -54,9 +54,11 @@ export type Graph<N extends WizardNode = WizardNode> = {
 export type Params = { players?: PlayerCount; school?: School };
 export type Flags = Record<string, boolean>;
 export type Counters = Record<string, number>;
-/** Снапшот узла на момент входа в него — для «Назад» (SPEC 6.6). */
+/** Для «Назад»: флаги и счётчики узла, состояние ведьмака на момент ухода. */
 export type HistoryEntry = { id: string; flags: Flags; counters: Counters; witcher?: WitcherState };
 
+// Одноразовая отметка сброса хранилища; Symbol не сериализуется в JSON.
+// Копии state разделяют объект отметки, который saveState погашает после сброса.
 const newGame = Symbol('newGame');
 
 export type WizardState = {
@@ -148,7 +150,7 @@ export function skipHidden(g: Graph, s: WizardState): WizardState {
   return current === s.current ? s : { ...s, current };
 }
 
-/** Переход в `target`: текущий узел и снапшот его флагов/счётчиков уходят в history. */
+/** Переход в `target`: текущий узел, флаги, счётчики и состояние ведьмака уходят в history. */
 function move(g: Graph, from: WizardState, to: WizardState, target: string): WizardState {
   const entry: HistoryEntry = {
     id: from.current,
@@ -215,7 +217,7 @@ export function toggleChecked(s: WizardState, nodeId: string, index: number): Wi
   return { ...s, checked: { ...s.checked, [nodeId]: next }, updatedAt: Date.now() };
 }
 
-/** «Назад»: предыдущий узел и флаги/счётчики на момент входа в него. */
+/** «Назад»: предыдущий узел, его флаги/счётчики и ведьмак на момент ухода. */
 export function back(_g: Graph, s: WizardState): WizardState {
   const prev = s.history.at(-1);
   if (!prev) return s;
@@ -358,6 +360,7 @@ export function loadParams(storage: SafeStorage): Params | undefined {
   return isRecord(shared) ? sanitizeParams(shared) : undefined;
 }
 
+/** `map` включает загрузку ведьмака и проверку локаций снимков по карте. */
 export function loadState(
   g: Graph,
   graph: GraphName,
@@ -384,7 +387,9 @@ export function loadState(
   return witcher ? { ...result, witcher } : result;
 }
 
-/** Пишет state и общие параметры (их подхватывает другой wizard). */
+/** Пишет state и общие параметры; сохраняет ведьмака отдельно или удаляет при новой партии.
+ * После удаления погашает общую для копий state отметку новой партии.
+ */
 export function saveState(storage: SafeStorage, s: WizardState): void {
   const { witcher, ...turn } = s;
   storage.set(storageKey(s.graph), JSON.stringify(turn));
