@@ -78,6 +78,23 @@ describe('ручная правка', () => {
     expect(changeGold(changeGold(state, -3), -1).gold).toBe(0);
   });
 
+  it('на границе безопасных целых: значение сохраняется и загружается, переполнение — ошибка', () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    const full = changeGold({ ...state, gold: max - 1 }, 1);
+    const store = backend();
+    saveWitcher(
+      createSafeStorage(() => store),
+      full,
+    );
+    expect(
+      loadWitcher(
+        map,
+        createSafeStorage(() => store),
+      ),
+    ).toEqual({ ...state, gold: max });
+    expect(() => changeGold(full, 1)).toThrow(RangeError);
+  });
+
   it.each([0.5, NaN, Infinity])('изменение %s — ошибка', (delta) => {
     expect(() => changeGold(state, delta)).toThrow(RangeError);
   });

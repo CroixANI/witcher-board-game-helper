@@ -45,7 +45,9 @@ export function setLocation(
 export function changeGold(s: WitcherState, delta: number): WitcherState {
   if (!Number.isSafeInteger(delta))
     throw new RangeError(`witcher: изменение золота не целое: ${delta}`);
-  return { ...s, gold: Math.max(0, s.gold + delta) };
+  const gold = Math.max(0, s.gold + delta);
+  if (!Number.isSafeInteger(gold)) throw new RangeError(`witcher: переполнение золота: ${delta}`);
+  return { ...s, gold };
 }
 
 /**
