@@ -61,7 +61,8 @@ export const LocationSchema = z
   .object({
     id: Id,
     name: z.string().min(1),
-    terrain: z.enum(['forest', 'mountain', 'water']),
+    // any — тройной символ: на поле у локации все три местности сразу
+    terrain: z.enum(['forest', 'mountain', 'water', 'any']),
     neighbors: z.array(z.object({ id: Id, path: z.enum(['land', 'sea']) }).strict()),
     // id из location-actions; skill — только у повышения навыка (проверяет location-map.ts)
     actions: z.array(z.object({ id: Id, skill: Skill.optional() }).strict()),
