@@ -40,9 +40,9 @@
 ## Тесты — обязательны
 - **Кодовая задача без новых или обновлённых тестов не считается выполненной.** Новое поведение покрывается unit-тестами (Vitest), UI-сценарии — Playwright (с R2.5).
 - **Контентные задачи** покрываются валидацией схем и граф-тестами (`npm test` включает `validate:content`).
-- Перед PR локально должны пройти: `npm run lint && npm run check && npm test && npm run build` и `scripts/session/e2e.sh`.
+- Перед PR локально должны пройти: `npm run lint && npm run check && npm test && npm run build`. `scripts/session/e2e.sh` — только если меняется то, что видно на сайте (интерфейс, страницы, контент) или сами e2e; остальное проверит CI.
 - **E2E запускайте через `scripts/session/e2e.sh`** после `npm run build`: скрипт проверяет готовый `dist/`, аргументы передаются в `playwright test`. Если браузеры Playwright установлены, скрипт запускает обычный `npm run test:e2e`. В облачной сессии их скачать нельзя (прокси блокирует `cdn.playwright.dev`), и скрипт берёт предустановленный Chromium из `/opt/pw-browsers`: гоняется только проект Pixel 7, а WebKit (iPhone 14) проверяет job `e2e` в CI. Новые сценарии пишите и отлаживайте этим скриптом.
-- Тесты гоняет CI на каждом PR (с R0.3). Merge только при зелёном CI — защита `main` (ruleset) включена в R0.4.
+- Тесты гоняет CI на каждом PR (с R0.3). `e2e` идёт тремя параллельными частями и пропускается, если PR меняет только `docs/`, `openspec/`, `.claude/`, `.agents/` и `.md` в корне (`scripts/ci/site-changed.sh`). Merge только при зелёном CI — защита `main` (ruleset) включена в R0.4.
 
 ## Git и GitHub
 - Ветки: `<type>/<task-id>-<slug>`, например `feat/r2.1-wizard-engine`. Типы: `feat`, `fix`, `content`, `chore`, `test`, `perf`, `docs`.

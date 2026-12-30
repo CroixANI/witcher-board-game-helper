@@ -1468,21 +1468,19 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v7
         with: { name: dist, path: dist, retention-days: 3 }
-  e2e:                               # добавляется в M2
-    needs: check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run build && npm run test:e2e
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with: { name: playwright-report, path: playwright-report, retention-days: 7 }
+  changes:                           # site=false, если PR не меняет сайт (scripts/ci/site-changed.sh)
+    ...
+  e2e-shard:                         # пропускается при site=false
+    needs: [check, changes]
+    strategy: { fail-fast: false, matrix: { shard: [1, 2, 3] } }
+    # npm ci → playwright install → build → test:e2e -- --shard=N/3 → отчёт артефактом
+  e2e:                               # итог частей под постоянным именем
+    needs: [check, changes, e2e-shard]
+    if: always()
 ```
 Обязательные статусы для `main`: `check` (с M0), `e2e` (с M2).
+
+`e2e` пропускает Playwright, только если все изменённые файлы PR лежат в `docs/`, `openspec/`, `.claude/`, `.agents/` или это `.md` в корне. Условие стоит на job, а не в `paths-ignore`: иначе обязательная проверка не появится и PR зависнет. Push в `main` гоняет e2e всегда.
 
 ### 13.5 Скрипты `package.json`
 ```json
