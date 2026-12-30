@@ -24,6 +24,13 @@ export type ActionTerm =
   | { readonly kind: 'price-skill-plus-one' }
   /** Золото сразу (задание на выслеживание, стр. 36). */
   | { readonly kind: 'gain'; readonly gold: number }
+  /** Только монстр, на которого нет ни следа, ни задания (выслеживание, стр. 36). */
+  | { readonly kind: 'monster-without-trail-or-hunt' }
+  /**
+   * Новая карта из ряда не дороже убранной + 1, без учёта модификаторов стоимости
+   * (обмен карты, стр. 35).
+   */
+  | { readonly kind: 'card-cost-at-most-removed-plus-one' }
   /** Золото, только если сейчас его 0 (золото и чистка ряда, стр. 36). */
   | { readonly kind: 'gain-if-no-gold'; readonly gold: number };
 
@@ -64,7 +71,8 @@ const TRAINING_SKILLS: readonly Skill[] = ['combat', 'defense', 'alchemy'];
 const TERMS: Readonly<Record<string, readonly ActionTerm[]>> = {
   'poker-town': [{ kind: 'stake', gold: 1, win: 3 }],
   [TRAINING]: [{ kind: 'price-skill-plus-one' }],
-  hunt: [{ kind: 'gain', gold: 1 }],
+  hunt: [{ kind: 'gain', gold: 1 }, { kind: 'monster-without-trail-or-hunt' }],
+  'card-swap': [{ kind: 'card-cost-at-most-removed-plus-one' }],
   'gold-row': [{ kind: 'gain-if-no-gold', gold: 1 }],
 };
 

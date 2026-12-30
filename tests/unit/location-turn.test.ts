@@ -106,9 +106,32 @@ describe('действия локации и условия', () => {
         terms: [{ kind: 'skill-at-most-level', skill: 'combat' }],
         status: 'available',
       },
-      { id: 'hunt', terms: [{ kind: 'gain', gold: 1 }], status: 'available' },
+      {
+        id: 'hunt',
+        terms: [{ kind: 'gain', gold: 1 }, { kind: 'monster-without-trail-or-hunt' }],
+        status: 'available',
+      },
       { id: 'gold-row', terms: [{ kind: 'gain-if-no-gold', gold: 1 }], status: 'available' },
       { id: 'elixir', terms: [], status: 'available' },
+    ]);
+  });
+
+  it('обмен карты: новая не дороже убранной + 1', () => {
+    const swap = LocationMapSchema.parse([
+      {
+        id: 'town',
+        name: 'Город',
+        terrain: 'forest',
+        neighbors: [{ id: 'town', path: 'land' }],
+        actions: [{ id: 'card-swap' }],
+      },
+    ]);
+    expect(locationTurn(swap, 'town', 'wolf', moved).actions).toEqual([
+      {
+        id: 'card-swap',
+        terms: [{ kind: 'card-cost-at-most-removed-plus-one' }],
+        status: 'available',
+      },
     ]);
   });
 
