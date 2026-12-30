@@ -72,8 +72,24 @@ describe('LocationMapSchema', () => {
     expect(LocationMapSchema.safeParse([]).success).toBe(false);
   });
 
+  it('принимает terrain: any (тройной символ местности)', () => {
+    const raw = structuredClone(rawFixture) as Record<string, unknown>[];
+    raw[0]!.terrain = 'any';
+    const parsed = LocationMapSchema.safeParse(raw);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.[0]?.terrain).toBe('any');
+  });
+
   it.each([
-    ['terrain вне forest/mountain/water', (l: Record<string, unknown>) => (l.terrain = 'desert')],
+    [
+      'terrain вне forest/mountain/water/any',
+      (l: Record<string, unknown>) => (l.terrain = 'desert'),
+    ],
+    [
+      'terrain списком из трёх местностей',
+      (l: Record<string, unknown>) => (l.terrain = ['forest', 'mountain', 'water']),
+    ],
+    ['terrain в другом регистре', (l: Record<string, unknown>) => (l.terrain = 'Any')],
     [
       'тип пути вне land/sea',
       (l: Record<string, unknown>) => (l.neighbors = [{ id: 'beta', path: 'air' }]),
@@ -94,6 +110,19 @@ describe('LocationMapSchema', () => {
 describe('validateLocationMap', () => {
   it('валидная карта — без ошибок', () => {
     expect(check(fixture())).toEqual([]);
+  });
+
+  it('локация с terrain: any проходит проверки', () => {
+    const map = fixture();
+    map.push({
+      id: 'omega',
+      name: 'Омега',
+      terrain: 'any',
+      neighbors: [{ id: 'delta', path: 'land' }],
+      actions: [{ id: 'school-training' }],
+    });
+    at(map, 'delta').neighbors.push({ id: 'omega', path: 'land' });
+    expect(check(map)).toEqual([]);
   });
 
   it('id повышения навыка совпадает с файлом в контенте', () => {
@@ -313,6 +342,20 @@ describe('validate-content: карта со справочниками из src/
 
   it('валидная карта с настоящими действиями и школами — без ошибок', () => {
     writeMap(mapWithRealSchools());
+    expect(run()).toEqual([]);
+  });
+
+  it('локация с terrain: any (как Бехельт Нар) — без ошибок', () => {
+    const map = mapWithRealSchools();
+    map.push({
+      id: 'omega',
+      name: 'Омега',
+      terrain: 'any',
+      neighbors: [{ id: 'alpha', path: 'land' }],
+      actions: [{ id: 'school-training' }],
+    });
+    at(map, 'alpha').neighbors.push({ id: 'omega', path: 'land' });
+    writeMap(map);
     expect(run()).toEqual([]);
   });
 
