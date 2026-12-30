@@ -649,19 +649,39 @@ describe('история состояния ведьмака', () => {
       readFileSync(new URL('../fixtures/location-map/continent.yaml', import.meta.url), 'utf8'),
     ),
   );
-  const witcher = { v: 1 as const, location: 'beta', gold: 3 };
+  const witcher = { v: 1 as const, location: 'beta' };
   const memory = () => createSafeStorage(() => undefined);
 
-  it('снимок при выходе со шага восстанавливает золото, локацию и флаги после загрузки', () => {
+  it('снимок при выходе со шага восстанавливает локацию и флаги после загрузки', () => {
     const storage = memory();
-    let s = state({ current: 'q', witcher: { ...witcher, gold: 7 }, flags: { earlier: true } });
+    let s = state({ current: 'q', witcher, flags: { earlier: true } });
     s = choose(g, s, 0);
-    s = { ...s, witcher: { ...witcher, location: 'gamma', gold: 1 } };
+    s = { ...s, witcher: { ...witcher, location: 'gamma' } };
     saveState(storage, s);
-    expect(JSON.parse(storage.get(storageKey('turn'))!)).not.toHaveProperty('witcher');
+    const saved = JSON.parse(storage.get(storageKey('turn'))!);
+    expect(saved).not.toHaveProperty('witcher');
+    expect(saved.history[0].witcher).toEqual(witcher);
+    expect(storage.get(WITCHER_KEY)).not.toContain('gold');
     s = back(g, loadState(g, 'turn', storage, map));
-    expect(s.witcher).toEqual({ ...witcher, gold: 7 });
+    expect(s.witcher).toEqual(witcher);
     expect(s.flags).toEqual({ earlier: true });
+  });
+
+  it('старый снимок с золотом загружается без золота', () => {
+    const storage = memory();
+    const s = choose(g, state({ current: 'q', witcher }), 0);
+    saveState(storage, s);
+    const raw = JSON.parse(storage.get(storageKey('turn'))!);
+    raw.history[0].witcher = { ...witcher, gold: 3 };
+    storage.set(storageKey('turn'), JSON.stringify(raw));
+    storage.set(WITCHER_KEY, JSON.stringify({ v: 1, location: 'gamma', gold: 5 }));
+    const loaded = loadState(g, 'turn', storage, map);
+    expect(loaded.witcher).toEqual({ v: 1, location: 'gamma' });
+    expect(loaded.history[0]?.witcher).toEqual(witcher);
+    expect(back(g, loaded).witcher).toEqual(witcher);
+    saveState(storage, loaded);
+    expect(storage.get(storageKey('turn'))).not.toContain('gold');
+    expect(storage.get(WITCHER_KEY)).not.toContain('gold');
   });
 
   it.each(['done', 'q'])('сброс хода из %s и смена параметров сохраняют ведьмака', (current) => {
@@ -709,11 +729,11 @@ describe('история состояния ведьмака', () => {
     expect(loaded.flags).toEqual(s.flags);
     expect(loaded.history).toHaveLength(1);
     expect(loaded.history[0]).not.toHaveProperty('witcher');
-    const currentWitcher = { ...witcher, location: 'gamma', gold: 9 };
+    const currentWitcher = { ...witcher, location: 'gamma' };
     expect(back(g, { ...loaded, witcher: currentWitcher }).witcher).toEqual(currentWitcher);
   });
 
-  it.each([null, 'invalid', { v: 1, location: 'missing', gold: 3 }])(
+  it.each([null, 'invalid', { v: 2, location: 'beta' }, { v: 1, location: 'missing' }])(
     'отбрасывает повреждённый снимок %s',
     (snapshot) => {
       const storage = memory();
@@ -734,7 +754,7 @@ describe('история состояния ведьмака', () => {
     const s = choose(g, state({ current: 'q', witcher }), 0);
     saveState(storage, s);
     const raw = JSON.parse(storage.get(storageKey('turn'))!);
-    raw.history[0].witcher = { v: 1, location: 'beta', gold: -1 };
+    raw.history[0].witcher = { v: 1, location: 7 };
     storage.set(storageKey('turn'), JSON.stringify(raw));
     const loaded = loadState(g, 'turn', storage, map);
     expect(loaded.current).toBe(s.current);
