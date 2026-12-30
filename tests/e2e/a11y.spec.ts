@@ -1,9 +1,10 @@
-// Доступность (SPEC 13.3, ROADMAP R6.2): axe на всех маршрутах и ключевых узлах wizard'ов в обеих
-// темах, панели с динамическим содержимым, клавиатура и prefers-reduced-motion.
+// Доступность (SPEC 13.3, ROADMAP R6.2): axe на страницах (на PR — по одной на шаблон, ночью — все,
+// a11y-routes.ts) и ключевых узлах wizard'ов в обеих темах, панели с динамическим содержимым, клавиатура и prefers-reduced-motion.
 import AxeBuilder from '@axe-core/playwright';
 import { readdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { UI_DICTIONARIES } from '../../src/lib/ui-locale';
+import { routesToCheck } from './a11y-routes';
 
 const DIST = new URL('../../dist/', import.meta.url);
 const ZONE = 'z-action-row-minus1';
@@ -68,7 +69,7 @@ for (const scheme of SCHEMES) {
   test.describe(`тема: ${scheme}`, () => {
     test.use({ colorScheme: scheme });
 
-    for (const route of builtRoutes()) {
+    for (const route of routesToCheck(builtRoutes(), process.env.E2E_FULL === '1')) {
       test(`страница /${route}`, async ({ page }) => {
         await page.goto(route);
         await hydrated(page);
