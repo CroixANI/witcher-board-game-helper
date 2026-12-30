@@ -1,12 +1,26 @@
 // Конфигурация .github/ (SPEC 12.7, 13.4, 14.1 шаг 5): CI, деплой, Issue Forms, Dependabot.
 // Опечатка в workflow ломает защиту main (контекст `check`) или деплой молча — ловим её до push.
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { Phase } from '../../src/lib/content-schemas';
 
-type Step = { uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
-type Job = { needs?: string | string[]; steps: Step[]; environment?: { name: string } };
+type Step = {
+  uses?: string;
+  run?: string;
+  if?: string;
+  id?: string;
+  with?: Record<string, unknown>;
+};
+type Job = {
+  needs?: string | string[];
+  if?: string;
+  strategy?: { 'fail-fast': boolean; matrix: { shard: number[] } };
+  steps: Step[];
+  environment?: { name: string };
+};
 type Workflow = {
   on: Record<string, unknown>;
   permissions: Record<string, string>;
@@ -38,8 +52,8 @@ describe('ci.yml', () => {
     expect(ci.on.push).toEqual({ branches: ['main'] });
   });
 
-  it('jobs `check` и `e2e` — контексты защиты main (R0.4, R2.5)', () => {
-    expect(Object.keys(ci.jobs)).toEqual(['check', 'e2e']);
+  it('jobs `check` и `e2e` — контексты защиты main, остальные служебные', () => {
+    expect(Object.keys(ci.jobs)).toEqual(['check', 'changes', 'e2e-shard', 'e2e']);
   });
 
   it('гоняет весь DoD по порядку: npm ci → lint → check → test → build → бюджет (R6.3)', () => {
@@ -53,34 +67,110 @@ describe('ci.yml', () => {
     ]);
   });
 
-  it('e2e идёт после check: браузеры Chromium + WebKit, сборка, Playwright', () => {
-    const e2e = ci.jobs.e2e!;
-    expect(e2e.needs).toBe('check');
-    expect(runsOf(e2e)).toEqual([
+  it('e2e идёт после check тремя частями: браузеры Chromium + WebKit, сборка, Playwright', () => {
+    const shard = ci.jobs['e2e-shard']!;
+    expect(shard.needs).toEqual(['check', 'changes']);
+    expect(shard.if).toBe("needs.changes.outputs.site == 'true'");
+    expect(shard.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3] } });
+    expect(runsOf(shard)).toEqual([
       'npm ci',
       'npx playwright install --with-deps chromium webkit',
       'npm run build',
-      'npm run test:e2e',
+      'npm run test:e2e -- --shard=${{ matrix.shard }}/3',
     ]);
   });
 
-  it('отчёт Playwright выгружается артефактом даже при падении', () => {
-    const upload = ci.jobs.e2e!.steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
+  it('отчёт Playwright каждой части выгружается артефактом даже при падении', () => {
+    const upload = ci.jobs['e2e-shard']!.steps.find((s) =>
+      s.uses?.startsWith('actions/upload-artifact@'),
+    );
     expect(upload).toMatchObject({
       if: 'always()',
-      with: { name: 'playwright-report', path: 'playwright-report' },
+      with: { name: 'playwright-report-${{ matrix.shard }}', path: 'playwright-report' },
     });
   });
 
-  it.each(['check', 'e2e'])('%s берёт Node из .nvmrc с кешем npm', (name) => {
+  it.each(['check', 'e2e-shard'])('%s берёт Node из .nvmrc с кешем npm', (name) => {
     const steps = ci.jobs[name]!.steps;
     const setup = steps.find((s) => s.uses?.startsWith('actions/setup-node@'));
     expect(setup?.with).toEqual({ 'node-version-file': '.nvmrc', cache: 'npm' });
   });
 
+  it('changes сравнивает merge-коммит PR с базой, переименования видны с обеих сторон', () => {
+    const { steps } = ci.jobs.changes!;
+    expect(steps[0]?.with).toEqual({ 'fetch-depth': 2 });
+    const filter = steps.find((s) => s.id === 'filter')?.run;
+    expect(filter).toContain(
+      'diff --name-only --no-renames HEAD^1 HEAD | scripts/ci/site-changed.sh',
+    );
+  });
+
+  describe('итоговый job e2e', () => {
+    const run = (check: string, changes: string, shards: string, site: string) =>
+      spawnSync('bash', ['-e', '-c', ci.jobs.e2e!.steps[0]!.run!], {
+        env: { ...process.env, CHECK: check, CHANGES: changes, SHARDS: shards, SITE: site },
+      }).status;
+
+    it('запускается всегда, чтобы не остаться пропущенным', () => {
+      expect(ci.jobs.e2e!.needs).toEqual(['check', 'changes', 'e2e-shard']);
+      expect(ci.jobs.e2e!.if).toBe('always()');
+    });
+
+    it.each([
+      ['success', 'success', 'success', 'true'],
+      ['success', 'success', 'skipped', 'false'],
+    ])('зелёный: check=%s changes=%s shards=%s site=%s', (...args) => {
+      expect(run(...args)).toBe(0);
+    });
+
+    it.each([
+      ['failure', 'success', 'skipped', 'false'],
+      ['success', 'failure', 'skipped', ''],
+      ['success', 'success', 'skipped', 'true'],
+      ['success', 'success', 'skipped', ''],
+      ['success', 'success', 'failure', 'true'],
+      ['success', 'success', 'cancelled', 'true'],
+    ])('красный: check=%s changes=%s shards=%s site=%s', (...args) => {
+      expect(run(...args)).not.toBe(0);
+    });
+  });
+
   it('только чтение репозитория; старые прогоны ветки отменяются', () => {
     expect(ci.permissions).toEqual({ contents: 'read' });
     expect(ci.concurrency).toEqual({ group: 'ci-${{ github.ref }}', 'cancel-in-progress': true });
+  });
+});
+
+describe('scripts/ci/site-changed.sh', () => {
+  const script = fileURLToPath(new URL('../../scripts/ci/site-changed.sh', import.meta.url));
+  // Запуск самого файла, а не `bash <файл>`: заодно проверяется бит исполнения для CI.
+  const changed = (...paths: string[]) =>
+    execFileSync(script, { input: paths.map((p) => `${p}\n`).join(''), encoding: 'utf8' }).trim();
+
+  it.each([
+    'docs/SPEC.md',
+    'openspec/config.yaml',
+    '.claude/skills/next-task/SKILL.md',
+    '.agents/skills/openspec/SKILL.md',
+    'README.md',
+  ])('%s не меняет сайт', (path) => {
+    expect(changed(path)).toBe('false');
+  });
+
+  it.each([
+    'src/content/rules/movement.md',
+    'src/lib/url.ts',
+    'tests/e2e/turn.spec.ts',
+    'public/favicon.svg',
+    '.github/workflows/ci.yml',
+    'package.json',
+    '"docs/\\320.md"',
+  ])('%s меняет сайт', (path) => {
+    expect(changed('docs/SPEC.md', path)).toBe('true');
+  });
+
+  it('пустой список — на всякий случай true', () => {
+    expect(changed()).toBe('true');
   });
 });
 
