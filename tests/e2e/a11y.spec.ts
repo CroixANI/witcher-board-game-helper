@@ -323,6 +323,9 @@ test.describe('клавиатура', () => {
     await hydrated(page);
     await button(page, /^2 игрока/).click();
     await button(page, /^Медведь/).click();
+    // Wizard сам переносит фокус на заголовок нового шага, но уже после клика: без ожидания
+    // он уводит фокус с «Заново», и Enter не открывает подтверждение.
+    await expect(heading(page)).toBeFocused();
 
     const restart = button(page, /Заново/);
     await restart.focus();
