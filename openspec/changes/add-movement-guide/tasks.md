@@ -2,40 +2,31 @@
 
 ## 1. Логика перемещения
 
-Зависит от: нет (предыдущие changes слиты).
+Зависит от: `add-location-map`, группа 2.
 Файлы: `src/lib/movement.ts`, `tests/unit/movement.test.ts`.
 
-- [ ] 1.1 Возвращать соседей текущей локации и четыре варианта оплаты, «карта и золото» недоступен при 0 золота; тесты на лес и 0 золота
+- [ ] 1.1 Возвращать соседей локации и способы перехода по местности цели; тесты: лес, горы, вода и тройной символ (достаточно 1 любой карты)
 
 ## 2. Логика действий локации
 
 Зависит от: нет. Можно параллельно с группой 1.
 Файлы: `src/lib/location-turn.ts`, `tests/unit/location-turn.test.ts`.
 
-- [ ] 2.1 Возвращать действия локации с ценой и своей или чужой школой; тесты на обе школы
-- [ ] 2.2 Учитывать стартовую локацию, использованные действия и покер по школам; тесты на уход с возвращением и новый ход
+- [ ] 2.1 Возвращать действия локации с условиями и своей или чужой школой; тесты: своя школа, чужая, локация тренировки без школы
+- [ ] 2.2 По флагам хода учитывать стартовую локацию, использованные действия и покер по школам; тесты на уход с возвращением и новый ход
 
 ## 3. Интерфейс перемещения
 
-Зависит от: группа 1.
-Файлы: `src/islands/MovePicker.tsx`, `src/islands/MovePicker.css`, `src/islands/steps/{ChecklistStep,ChoiceStep}.tsx`, `src/lib/content-schemas.ts`, `src/lib/wizard-view.ts`, `src/content/turn/phase1.yaml`, `src/lib/ui-strings/{ru,en,pl}.ts`, `tests/unit/move-picker.test.tsx`, `tests/e2e/turn.spec.ts`.
+Зависит от: группа 1; `add-witcher-state`, группа 4.
+Файлы: `src/islands/MovePicker.tsx`, `src/islands/MovePicker.css`, `src/islands/steps/{ChecklistStep,ChoiceStep}.tsx`, `src/islands/WizardIsland.tsx`, `src/lib/content-schemas.ts`, `src/lib/wizard-view.ts`, `src/lib/wizard-engine.ts`, `src/content/turn/phase1.yaml`, `src/lib/ui-strings/{ru,en,pl}.ts`, `tests/unit/move-picker.test.tsx`, `tests/e2e/turn.spec.ts`.
 
-- [ ] 3.1 Показать соседей и оплату на `p1-move-how`; без отслеживания шаг выглядит как раньше (тест)
-- [ ] 3.2 Запоминать переход после подтверждения оплаты; e2e: два перехода и отмена
+- [ ] 3.1 Показать на `p1-move-how` соседей и способы оплаты; тест: без данных карты шаг выглядит как раньше
+- [ ] 3.2 По «Я переместился сюда» делать локацию текущей и открывать `p1-arrived`; e2e: два перехода и отмена
 
 ## 4. Интерфейс действий
 
 Зависит от: группы 2 и 3.
-Файлы: `src/islands/LocationActions.tsx`, `src/islands/LocationActions.css`, `src/islands/steps/ChoiceStep.tsx`, `src/lib/wizard-view.ts`, `src/content/turn/phase1.yaml`, `src/lib/ui-strings/{ru,en,pl}.ts`, `tests/unit/location-actions.test.tsx`, `tests/e2e/turn.spec.ts`.
+Файлы: `src/islands/LocationActions.tsx`, `src/islands/LocationActions.css`, `src/islands/steps/ChoiceStep.tsx`, `src/islands/WizardIsland.tsx`, `src/lib/content-schemas.ts`, `src/lib/wizard-view.ts`, `src/lib/wizard-engine.ts`, `src/content/turn/phase1.yaml`, `src/lib/ui-strings/{ru,en,pl}.ts`, `tests/unit/location-actions.test.tsx`, `tests/e2e/turn.spec.ts`.
 
-- [ ] 4.1 Показать на `p1-arrived` действия текущей локации с ценой; тест на локацию школы
+- [ ] 4.1 Показать на `p1-arrived` действия текущей локации с условиями; тест на локацию школы
 - [ ] 4.2 Отмечать использованные действия и покер; e2e: уход, возвращение, новый ход
-- [ ] 4.3 Предлагать изменение золота для действий с известной суммой (суммы из `src/content/location-actions/`); тест: без подтверждения золото не меняется
-
-## 5. SPEC и итоговая проверка
-
-Зависит от: группа 4.
-Файлы: `docs/SPEC.md`, `openspec/ideas.md`.
-
-- [ ] 5.1 Описать новые блоки фазы I в SPEC и отметить сделанные идеи в `ideas.md`
-- [ ] 5.2 Прогнать все проверки проекта; wizard без отслеживания работает как раньше
