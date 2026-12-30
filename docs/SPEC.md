@@ -1616,18 +1616,23 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: "/"
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
     groups:
-      astro: { patterns: ["astro", "@astrojs/*", "astro-*"] }
-      lint: { patterns: ["eslint*", "@typescript-eslint/*", "typescript-eslint", "prettier*"] }
-      test: { patterns: ["vitest", "@playwright/*", "@testing-library/*"] }
+      minor-and-patch: { patterns: ["*"], update-types: [minor, patch] }
     open-pull-requests-limit: 5
+    ignore:
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "typescript", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "satteri" }
     labels: [infra]
   - package-ecosystem: github-actions
     directory: "/"
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    groups:
+      minor-and-patch: { patterns: ["*"], update-types: [minor, patch] }
     labels: [infra]
 ```
+  `satteri` Dependabot не обновляет: её версия должна совпадать с той, что берёт `@astrojs/markdown-satteri` (проверяет `tests/unit/zone-links.test.ts`).
 
 **Шаг 6. Настройки через `gh`**
 ```bash

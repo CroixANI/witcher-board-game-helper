@@ -2,11 +2,10 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: '/'
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
     groups:
-      astro: { patterns: ['astro', '@astrojs/*', 'astro-*'] }
-      lint: { patterns: ['eslint*', '@typescript-eslint/*', 'typescript-eslint', 'prettier*'] }
-      test: { patterns: ['vitest', '@playwright/*', '@testing-library/*'] }
+      # Все минорные и патч-обновления — одним PR; мажоры приходят отдельными PR.
+      minor-and-patch: { patterns: ['*'], update-types: [minor, patch] }
     open-pull-requests-limit: 5
     ignore:
       # Типы должны соответствовать Node из .nvmrc (26); мажор поднимаем вместе с .nvmrc.
@@ -15,8 +14,13 @@ updates:
       # Мажор TypeScript — только после поддержки в @astrojs/check (SPEC, риск R4).
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
+      # Версия должна совпадать с той, что берёт @astrojs/markdown-satteri: сайт собирает она,
+      # а прямую зависимость использует тест плагина zone:. Поднимаем вручную вместе с ним.
+      - dependency-name: 'satteri'
     labels: [infra]
   - package-ecosystem: github-actions
     directory: '/'
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    groups:
+      minor-and-patch: { patterns: ['*'], update-types: [minor, patch] }
     labels: [infra]

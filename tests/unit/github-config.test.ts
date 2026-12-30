@@ -167,13 +167,31 @@ describe('Issue Forms', () => {
 });
 
 describe('dependabot.yml', () => {
-  type Update = { 'package-ecosystem': string; labels: string[]; groups?: Record<string, unknown> };
+  type Update = {
+    'package-ecosystem': string;
+    schedule: { interval: string };
+    labels: string[];
+    groups?: Record<string, unknown>;
+    ignore?: { 'dependency-name': string; 'update-types'?: string[] }[];
+  };
   const cfg = load<{ version: number; updates: Update[] }>('.github/dependabot.yml');
 
-  it('npm (с группами) и github-actions, label infra', () => {
+  it('npm и github-actions, label infra', () => {
     expect(cfg.version).toBe(2);
     expect(cfg.updates.map((u) => u['package-ecosystem'])).toEqual(['npm', 'github-actions']);
-    expect(Object.keys(cfg.updates[0]!.groups ?? {})).toEqual(['astro', 'lint', 'test']);
     for (const u of cfg.updates) expect(u.labels).toEqual(['infra']);
+  });
+
+  it('раз в месяц, минорные и патч-обновления одной группой', () => {
+    for (const u of cfg.updates) {
+      expect(u.schedule).toEqual({ interval: 'monthly' });
+      expect(u.groups).toEqual({
+        'minor-and-patch': { patterns: ['*'], 'update-types': ['minor', 'patch'] },
+      });
+    }
+  });
+
+  it('satteri не обновляется отдельно от @astrojs/markdown-satteri', () => {
+    expect(cfg.updates[0]!.ignore).toContainEqual({ 'dependency-name': 'satteri' });
   });
 });
