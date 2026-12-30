@@ -1,4 +1,4 @@
-# terrain вне перечня forest/mountain/water.
+# terrain вне перечня forest/mountain/water/any.
 - id: alpha
   name: 'Альфа'
   terrain: desert
