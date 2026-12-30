@@ -375,12 +375,11 @@ export function loadState(
       !isRecord(snapshot) ||
       snapshot.v !== 1 ||
       typeof snapshot.location !== 'string' ||
-      !Number.isSafeInteger(snapshot.gold) ||
-      (snapshot.gold as number) < 0 ||
       (map && (!witcher || !map.some((location) => location.id === snapshot.location)))
     )
       return rest;
-    return { ...rest, witcher: snapshot as WitcherState };
+    // Лишние поля старых снимков (например, `gold`) отбрасываются.
+    return { ...rest, witcher: { v: 1 as const, location: snapshot.location } };
   });
   const result = { ...state, history };
   delete result.witcher;
