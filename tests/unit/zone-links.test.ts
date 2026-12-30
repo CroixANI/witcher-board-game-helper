@@ -1,4 +1,5 @@
 // Ссылки `zone:` в Markdown (SPEC 11.5.2, ROADMAP R2.8).
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { markdownToHtml } from 'satteri';
 import { describe, expect, it } from 'vitest';
@@ -107,6 +108,16 @@ describe('validate-content: инвариант 7г', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('rules/zone-link.md');
     expect(errors[0]).toContain('zone:z-nope');
+  });
+});
+
+describe('версия satteri', () => {
+  it('тесты плагина и сборка сайта берут одну копию пакета', () => {
+    const lock = JSON.parse(readFileSync(root('package-lock.json'), 'utf8')) as {
+      packages: Record<string, unknown>;
+    };
+    const copies = Object.keys(lock.packages).filter((p) => p.endsWith('node_modules/satteri'));
+    expect(copies).toEqual(['node_modules/satteri']);
   });
 });
 
