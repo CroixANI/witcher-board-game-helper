@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import { Phase } from '../../src/lib/content-schemas';
 
 type Step = {
+  env?: Record<string, string>;
   uses?: string;
   run?: string;
   if?: string;
@@ -41,6 +42,7 @@ const load = <T>(path: string): T => parse(read(path)) as T;
 
 const ci = load<Workflow>('.github/workflows/ci.yml');
 const deploy = load<Workflow>('.github/workflows/deploy.yml');
+const nightly = load<Workflow>('.github/workflows/nightly.yml');
 const nodeMajor = read('.nvmrc').trim();
 const usesOf = (wf: Workflow): string[] =>
   Object.values(wf.jobs).flatMap((job) => job.steps.flatMap((s) => (s.uses ? [s.uses] : [])));
@@ -174,6 +176,31 @@ describe('scripts/ci/site-changed.sh', () => {
   });
 });
 
+describe('nightly.yml', () => {
+  const job = nightly.jobs['e2e-full']!;
+
+  it('запускается по расписанию и вручную, только читает репозиторий', () => {
+    expect(nightly.on).toHaveProperty('schedule');
+    expect(nightly.on).toHaveProperty('workflow_dispatch');
+    expect(nightly.permissions).toEqual({ contents: 'read' });
+  });
+
+  it('гоняет полный e2e в обоих движках и выгружает отчёт', () => {
+    expect(runsOf(job)).toEqual([
+      'npm ci',
+      'npx playwright install --with-deps chromium webkit',
+      'npm run build',
+      'npm run test:e2e',
+    ]);
+    expect(job.steps.find((s) => s.run === 'npm run test:e2e')?.env).toEqual({ E2E_FULL: '1' });
+    expect(job.steps.at(-1)).toMatchObject({ if: 'always()', with: { path: 'playwright-report' } });
+  });
+
+  it('полный прогон только ночью: на PR E2E_FULL не задан', () => {
+    expect(read('.github/workflows/ci.yml')).not.toContain('E2E_FULL');
+  });
+});
+
 describe('deploy.yml', () => {
   it('деплоит только из main (и вручную)', () => {
     expect(deploy.on.push).toEqual({ branches: ['main'] });
@@ -200,7 +227,7 @@ describe('deploy.yml', () => {
 
 describe('actions', () => {
   it('каждый `uses` закреплён на мажорной версии', () => {
-    for (const uses of [...usesOf(ci), ...usesOf(deploy)]) {
+    for (const uses of [...usesOf(ci), ...usesOf(deploy), ...usesOf(nightly)]) {
       expect(uses).toMatch(/^[\w.-]+\/[\w.-]+@v\d+$/);
     }
   });

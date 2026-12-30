@@ -1441,7 +1441,7 @@ jobs:
 - `turn.spec.ts`: пример хода стр. 30–32 кликами (17.1) → «Ход завершён» → «Мой следующий ход» → снова `t-start`, школа сохранилась.
 - `faq.spec.ts` (M5): поиск «медитация» находит вопрос #1; фильтр `?phase=battle`.
 - `links.spec.ts`: краулер по всем страницам `dist`, все внутренние ссылки с base отвечают 200.
-- `a11y.spec.ts` (M6): `@axe-core/playwright` на всех маршрутах, 0 нарушений serious/critical.
+- `a11y.spec.ts` (M6): `@axe-core/playwright`, 0 нарушений serious/critical. На PR — по одной странице каждого шаблона, все маршруты — ночью (`nightly.yml`, `E2E_FULL=1`).
 - Скриншоты шагов — артефакт CI (для ревью).
 
 ### 13.4 CI: `.github/workflows/ci.yml`

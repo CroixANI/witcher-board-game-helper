@@ -1,0 +1,23 @@
+name: nightly
+on:
+  schedule:
+    - cron: '17 2 * * *' # UTC: ночь по Европе
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: nightly, cancel-in-progress: false }
+jobs:
+  # Полный e2e по main: axe на всех страницах, на PR — по одной на шаблон (ci.yml).
+  e2e-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run build
+      - run: npm run test:e2e
+        env: { E2E_FULL: '1' }
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: playwright-report, path: playwright-report, retention-days: 7 }
