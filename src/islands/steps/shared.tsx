@@ -1,4 +1,5 @@
 // Общие части шагов wizard'а: пропсы, чек-лист, кнопки вариантов, «Далее».
+import type { Location } from '../../lib/content-schemas';
 import { evaluate, visibleOptions, type WizardState } from '../../lib/wizard-engine';
 import type { ViewNode, ViewOption } from '../../lib/wizard-view';
 
@@ -7,11 +8,21 @@ export type StepActions = {
   /** Индекс — среди видимых вариантов (`visibleOptions`). */
   choose(index: number): void;
   toggle(index: number): void;
+  /** «Я переместился сюда»: локация `location` становится текущей, затем как «Далее». */
+  moveTo(location: string): void;
   resetTurn(): void;
   restartAll(): void;
 };
 
-export type StepProps = { node: ViewNode; state: WizardState; act: StepActions };
+export type StepProps = {
+  node: ViewNode;
+  state: WizardState;
+  act: StepActions;
+  /** Карта Континента для блоков шагов; без неё шаг выглядит как раньше. */
+  map?: readonly Location[] | undefined;
+  /** Названия действий локаций по id. */
+  actionTitles?: Readonly<Record<string, string>> | undefined;
+};
 
 /** Номер итерации `loop`-узла («Ход N»), с 1; для других узлов — 0. */
 export function loopTurn(node: ViewNode, state: WizardState): number {

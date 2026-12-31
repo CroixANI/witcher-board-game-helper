@@ -205,7 +205,8 @@ export function createSchemas<RR extends z.ZodType, RC extends z.ZodType>(ref: R
         type: z.literal('step'),
         checklist: z.array(ChecklistItem).nonempty(),
         zones: z.array(z.string()).default([]),
-        widget: z.enum(['random-first-player']).optional(), // интерактивный блок под чек-листом
+        // интерактивный блок под чек-листом; move-picker — соседи локации ведьмака (add-movement-guide)
+        widget: z.enum(['random-first-player', 'move-picker']).optional(),
         // id записи location-actions: её шаги идут в начало чек-листа (SPEC 8.4)
         locationAction: Id.optional(),
         next: Next,

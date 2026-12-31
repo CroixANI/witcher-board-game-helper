@@ -46,11 +46,15 @@ export async function loadWizardData(graph: GraphName): Promise<WizardData> {
   // Пока карты нет (коллекция пуста), панель локации скрыта, а wizard работает как раньше.
   const locations = turn ? (await getCollection('locations')).map((e) => e.data) : [];
   const map = locations.length > 0 ? locations : undefined;
+  const locationActions = await getCollection('locationActions');
+  const actionTitles = map
+    ? Object.fromEntries(locationActions.map((e) => [e.id, e.data.title]))
+    : undefined;
   return buildWizardData(
-    { graph, title: TITLES[graph], entry, nodes, progress, schools, reminders, map },
+    { graph, title: TITLES[graph], entry, nodes, progress, schools, reminders, map, actionTitles },
     rules,
     components,
     iconSvg,
-    await getCollection('locationActions'),
+    locationActions,
   );
 }

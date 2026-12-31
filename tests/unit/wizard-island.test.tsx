@@ -908,6 +908,92 @@ describe('<WizardIsland> графа хода: школа и параметры �
       render(<WizardIsland data={tracked} storage={withSchool('cat')} />);
       expect(screen.queryByText(/Локация не сохранится/)).toBeNull();
     });
+
+    describe('«Я переместился сюда» (add-movement-guide, группа 3)', () => {
+      const moveNodes: ViewNode[] = [
+        ...turnNodes.filter((n) => n.id !== 't-start'),
+        { id: 't-start', type: 'info', title: 'Ваш ход', phase: 'general', pages: 12, next: 'mv' },
+        {
+          id: 'mv',
+          type: 'step',
+          title: 'Перемещение в соседнюю локацию',
+          phase: 'phase1',
+          pages: 12,
+          widget: 'move-picker',
+          checklist: [{ text: 'Сбросьте карты' }],
+          next: 'arrived',
+        },
+        {
+          id: 'arrived',
+          type: 'choice',
+          title: 'Вы в новой локации',
+          phase: 'phase1',
+          pages: 13,
+          options: [
+            { label: 'Переместиться ещё', next: 'mv', set: { moved: true } },
+            { label: 'Закончить фазу I', next: 'p3' },
+          ],
+        },
+      ];
+      const moving: WizardData = { ...tracked, nodes: moveNodes };
+      const neighborNames = () =>
+        screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+      it('локация становится текущей, открывается следующий шаг; соседи — от новой локации', () => {
+        const storage = withSchool('wolf');
+        render(<WizardIsland data={moving} storage={storage} />);
+        click('Далее →');
+        expect(heading().textContent).toBe('Перемещение в соседнюю локацию');
+        expect(neighborNames()).toEqual(['Хенгфорс', 'Бан Ард', 'Вызима']);
+
+        click('Я переместился сюда: Бан Ард');
+        expect(heading().textContent).toBe('Вы в новой локации');
+        expect(shown()).toBe('Бан Ард');
+        expect(savedWitcher(storage)).toEqual({ v: 1, location: 'ban-ard' });
+        expect(document.activeElement).toBe(heading());
+
+        click(/^Переместиться ещё/);
+        expect(neighborNames()).toEqual(['Бехельт Нар', 'Каэр Морхен', 'Вызима', 'Венгерберг']);
+        click('Я переместился сюда: Венгерберг');
+        expect(shown()).toBe('Венгерберг');
+      });
+
+      it('«Назад» после перехода возвращает прежнюю локацию', () => {
+        const storage = withSchool('wolf');
+        render(<WizardIsland data={moving} storage={storage} />);
+        click('Далее →');
+        click('Я переместился сюда: Бан Ард');
+        click(/^Переместиться ещё/);
+        click('Я переместился сюда: Вызима');
+        expect(shown()).toBe('Вызима');
+
+        fireEvent.click(backButton());
+        expect(heading().textContent).toBe('Перемещение в соседнюю локацию');
+        expect(shown()).toBe('Бан Ард');
+        fireEvent.click(backButton());
+        fireEvent.click(backButton());
+        expect(heading().textContent).toBe('Перемещение в соседнюю локацию');
+        expect(shown()).toBe('Каэр Морхен');
+        expect(neighborNames()).toEqual(['Хенгфорс', 'Бан Ард', 'Вызима']);
+        expect(savedWitcher(storage)).toEqual({ v: 1, location: 'kaer-morhen' });
+      });
+
+      it('«Далее →» на шаге перемещения не меняет локацию', () => {
+        render(<WizardIsland data={moving} storage={withSchool('wolf')} />);
+        click('Далее →');
+        click('Далее →');
+        expect(heading().textContent).toBe('Вы в новой локации');
+        expect(shown()).toBe('Каэр Морхен');
+      });
+
+      it('без карты шаг перемещения без соседей', () => {
+        render(<WizardIsland data={{ ...moving, map: undefined }} storage={withSchool('wolf')} />);
+        click('Далее →');
+        expect(heading().textContent).toBe('Перемещение в соседнюю локацию');
+        expect(screen.queryByRole('region', { name: 'Куда перейти' })).toBeNull();
+        expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+      });
+    });
   });
 });
 
