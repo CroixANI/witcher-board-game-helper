@@ -13,6 +13,7 @@ import {
   hydrate,
   initState,
   loadState,
+  openLocationAction,
   PARAMS_KEY,
   resetTurn,
   resolveNext,
@@ -137,6 +138,12 @@ describe('evaluate', () => {
   it('missingParam', () => {
     expect(evaluate({ missingParam: 'school' }, s)).toBe(true);
     expect(evaluate({ missingParam: 'players' }, s)).toBe(false);
+  });
+
+  it('anyFlag: хотя бы один флаг истинен', () => {
+    expect(evaluate({ anyFlag: ['pokerPlayed', 'moved'] }, s)).toBe(true);
+    expect(evaluate({ anyFlag: ['pokerPlayed', 'poker:cat'] }, s)).toBe(false);
+    expect(evaluate({ anyFlag: ['moved'], players: [2] }, s)).toBe(false);
   });
 
   it('несколько полей — AND', () => {
@@ -374,6 +381,30 @@ describe('advance', () => {
   it('на choice / end — ошибка', () => {
     expect(() => advance(g, state({ current: 'q' }))).toThrow(/choose/);
     expect(() => advance(g, state({ current: 'done' }))).toThrow(/choose/);
+  });
+});
+
+describe('openLocationAction', () => {
+  const la = buildGraph<WizardNode>(
+    [
+      { id: 'arrived', type: 'choice', options: [{ next: 'pick' }, { next: 'end' }] },
+      { id: 'pick', type: 'choice', options: [{ next: 'la-skill' }, { next: 'la-hunt' }] },
+      { id: 'la-skill', type: 'step', locationAction: 'skill-raise', next: 'arrived' },
+      { id: 'la-hunt', type: 'step', locationAction: 'hunt', next: 'arrived' },
+      { id: 'end', type: 'end' },
+    ],
+    'arrived',
+  );
+
+  it('сразу к шагу действия, минуя выбор символа; «Назад» — на прежний узел', () => {
+    const s = openLocationAction(la, { ...initState(la, 'turn'), flags: { moved: true } }, 'hunt');
+    expect(s.current).toBe('la-hunt');
+    expect(s.history.map((h) => h.id)).toEqual(['arrived']);
+    expect(back(la, s)).toMatchObject({ current: 'arrived', flags: { moved: true } });
+  });
+
+  it('нет шага для действия — ошибка', () => {
+    expect(() => openLocationAction(la, initState(la, 'turn'), 'elixir')).toThrow(/elixir/);
   });
 });
 

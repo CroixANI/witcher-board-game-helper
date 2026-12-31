@@ -4,12 +4,15 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { turnGraph, type TurnEntry } from '../../src/lib/load-graph';
+import { pokerFlag } from '../../src/lib/location-turn';
 import {
   advance,
   back,
   choose,
   evaluate,
   initState,
+  SCHOOLS,
+  setFlag,
   visibleOptions,
   type PlayerCount,
   type WizardState,
@@ -88,6 +91,12 @@ describe('битва с ведьмаком: начало', () => {
     expect(s.current).toBe('bw-check');
     const [alert] = visibleAlerts(node('bw-check'), s);
     expect(alert).toMatch(/покер/);
+  });
+
+  it.each(SCHOOLS)('отметка «Сыграли» со школой %s тоже показывает предупреждение', (school) => {
+    const s = check();
+    expect(visibleAlerts(node('bw-check'), setFlag(s, pokerFlag(school), true))).toHaveLength(1);
+    expect(visibleAlerts(node('bw-check'), setFlag(s, pokerFlag(school), false))).toEqual([]);
   });
 
   it.each([3, 4, 5] as const)('%i игроков: «да» → ставки → запасы жизни → bw-turn', (players) => {

@@ -146,10 +146,10 @@ for (const scheme of SCHEMES) {
       await button(page, /^Да, перемещаюсь/).click();
       await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
       await expectAccessible(page, '/turn/ — перемещение (схема, чек-лист)');
-      await button(page, 'Далее →').click();
-      await button(page, /^Действие локации/).click();
-      await expect(page.locator('.wizard-option').first()).toBeVisible();
-      await expectAccessible(page, '/turn/ — варианты действий локации');
+      await button(page, 'Я переместился сюда: Вызима').click();
+      await expect(heading(page)).toHaveText('Вы в новой локации');
+      await expect(page.getByRole('region', { name: 'Что можно сделать здесь' })).toBeVisible();
+      await expectAccessible(page, '/turn/ — действия локации и варианты');
 
       await page.getByRole('button', { name: /Не забудь/ }).click();
       await expect(page.getByRole('dialog')).toBeVisible();

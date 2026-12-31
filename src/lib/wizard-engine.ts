@@ -18,6 +18,8 @@ export type School = (typeof SCHOOLS)[number];
 export type Condition = {
   readonly players?: readonly number[] | undefined;
   readonly flags?: Readonly<Record<string, boolean>> | undefined;
+  /** Хотя бы один из флагов истинен (OR). */
+  readonly anyFlag?: readonly string[] | undefined;
   readonly missingParam?: 'players' | 'school' | undefined;
 };
 export type Next =
@@ -43,6 +45,8 @@ export type WizardNode = {
   readonly no?: Omit<Option, 'increment'> | undefined;
   readonly counterKey?: string | undefined;
   readonly resetTo?: string | undefined;
+  /** id действия локации у его шага (`la-*`). */
+  readonly locationAction?: string | undefined;
 };
 
 export type Graph<N extends WizardNode = WizardNode> = {
@@ -102,6 +106,7 @@ export function evaluate(cond: Condition | undefined, s: WizardState): boolean {
   if (cond.players && !(s.params.players && cond.players.includes(s.params.players))) return false;
   if (cond.flags && Object.entries(cond.flags).some(([k, v]) => (s.flags[k] ?? false) !== v))
     return false;
+  if (cond.anyFlag && !cond.anyFlag.some((k) => s.flags[k])) return false;
   if (cond.missingParam && s.params[cond.missingParam] !== undefined) return false;
   return true;
 }
@@ -206,6 +211,16 @@ export function advance(g: Graph, s: WizardState): WizardState {
   if ((node.type !== 'step' && node.type !== 'info') || node.next === undefined)
     throw new Error(`wizard: узел ${node.id} (${node.type}) — используйте choose()`);
   return move(g, s, s, resolveNext(node.next, s));
+}
+
+/**
+ * Сразу к шагу действия локации `actionId` (узел с `locationAction`), минуя выбор символа:
+ * когда локация ведьмака известна, её действие известно тоже. «Назад» вернёт на текущий узел.
+ */
+export function openLocationAction(g: Graph, s: WizardState, actionId: string): WizardState {
+  const target = [...g.nodes.values()].find((n) => n.locationAction === actionId);
+  if (!target) throw new Error(`wizard: нет шага действия локации ${actionId}`);
+  return move(g, s, s, target.id);
 }
 
 /** Отметить / снять пункт чек-листа узла. `index` — позиция в исходном `checklist` (без фильтра). */

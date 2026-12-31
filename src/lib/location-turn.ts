@@ -4,7 +4,9 @@
  * меняется: стоимость и выигрыш — только подсказка (условия `ActionTerm`).
  *
  * Флаги хода живут в `WizardState.flags`, поэтому «Назад» и «Ход завершён» сбрасывают их сами:
- * - `moved` — ведьмак уже перемещался в этом ходу (ставят варианты фазы I, phase1.yaml);
+ * - `relocated` — ведьмак в этом ходу действительно сменил локацию («Я переместился сюда»).
+ *   Это не флаг графа `moved`: его ставит уже выбор «Да, перемещаюсь», а «Далее →» на шаге
+ *   перемещения оставляет ведьмака в стартовой локации;
  * - `used:<локация>` — действие локации выполнено;
  * - `poker:<школа>` — сыгран покер с ведьмаком этой школы.
  */
@@ -60,7 +62,7 @@ export type LocationTurn = {
   readonly poker: readonly PokerRival[];
 };
 
-export const MOVED_FLAG = 'moved';
+export const RELOCATED_FLAG = 'relocated';
 export const usedFlag = (location: string): string => `used:${location}`;
 export const pokerFlag = (school: School): string => `poker:${school}`;
 
@@ -87,7 +89,7 @@ export function locationTurn(
   if (!location) throw new Error(`location-turn: на карте нет локации ${locationId}`);
   const isOwn = location.school === own;
   const gate = (done: boolean): Availability =>
-    !flags[MOVED_FLAG] ? 'not-moved' : done ? 'used' : 'available';
+    !flags[RELOCATED_FLAG] ? 'not-moved' : done ? 'used' : 'available';
   const status = gate(Boolean(flags[usedFlag(location.id)]));
 
   const actions = location.actions.map(({ id, skill }): LocationAction => {

@@ -9,7 +9,7 @@ import { LocationActions } from '../../src/islands/LocationActions';
 import { ChoiceStep } from '../../src/islands/steps/ChoiceStep';
 import type { StepActions } from '../../src/islands/steps/shared';
 import { LocationMapSchema } from '../../src/lib/content-schemas';
-import { MOVED_FLAG } from '../../src/lib/location-turn';
+import { RELOCATED_FLAG } from '../../src/lib/location-turn';
 import { setFlag, type Flags, type School, type WizardState } from '../../src/lib/wizard-engine';
 import type { SchoolView, ViewNode } from '../../src/lib/wizard-view';
 
@@ -52,7 +52,7 @@ const schools = Object.fromEntries(
     },
   ]),
 );
-const moved: Flags = { [MOVED_FLAG]: true };
+const moved: Flags = { [RELOCATED_FLAG]: true };
 
 const show = (location: string, flags: Flags = moved, onMark = vi.fn(), school: School = 'wolf') =>
   render(
@@ -231,6 +231,7 @@ describe('<ChoiceStep> с widget location-actions', () => {
     toggle: noop,
     moveTo: noop,
     setFlag: vi.fn(),
+    openAction: vi.fn(),
     resetTurn: noop,
     restartAll: noop,
   };
@@ -271,6 +272,43 @@ describe('<ChoiceStep> с widget location-actions', () => {
   it('у choice без widget действий нет даже с картой', () => {
     step(state('kaer-morhen', 'wolf'), true, { ...node, widget: undefined });
     expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  describe('вариант «Действие локации»', () => {
+    const optionLabels = () =>
+      screen
+        .getAllByRole('button', { name: /^(Действие локации|Закончить)/ })
+        .map((b) => b.textContent);
+    const renderWith = (s: WizardState, withMap = true) => {
+      const own: StepActions = { ...act, choose: vi.fn(), openAction: vi.fn() };
+      render(<ChoiceStep node={node} state={s} act={own} {...(withMap && { map })} />);
+      return own;
+    };
+
+    it('с картой открывает действие текущей локации, минуя выбор символа', () => {
+      const own = renderWith(state('ban-ard', 'wolf'));
+      fireEvent.click(screen.getByRole('button', { name: 'Действие локации' }));
+      expect(own.openAction).toHaveBeenCalledWith('skill-raise');
+      expect(own.choose).not.toHaveBeenCalled();
+      // Индексы остальных вариантов не сдвигаются.
+      fireEvent.click(screen.getByRole('button', { name: 'Закончить фазу I' }));
+      expect(own.choose).toHaveBeenCalledWith(1);
+    });
+
+    it('скрыт, пока ведьмак не переместился, и после отметки «Выполнено»', () => {
+      renderWith({ ...state('ban-ard', 'wolf'), flags: { moved: true } });
+      expect(optionLabels()).toEqual(['Закончить фазу I']);
+      cleanup();
+      renderWith({ ...state('ban-ard', 'wolf'), flags: { ...moved, 'used:ban-ard': true } });
+      expect(optionLabels()).toEqual(['Закончить фазу I']);
+    });
+
+    it('без карты — обычный выбор символа', () => {
+      const own = renderWith(state('ban-ard', 'wolf'), false);
+      fireEvent.click(screen.getByRole('button', { name: 'Действие локации' }));
+      expect(own.choose).toHaveBeenCalledWith(0);
+      expect(own.openAction).not.toHaveBeenCalled();
+    });
   });
 });
 

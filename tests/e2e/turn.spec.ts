@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 const heading = (page: Page) => page.locator('.wizard-node h2');
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 
-test('фаза I: перемещение с иконками, выслеживание и обратно, затем фаза II', async ({
+test('фаза I: перемещение с иконками, действие локации и обратно, затем фаза II', async ({
   page,
 }, testInfo) => {
   await page.goto('turn/');
@@ -22,20 +22,19 @@ test('фаза I: перемещение с иконками, выслежива
   await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
   await expect(page.locator('.wizard-checklist .wizard-icon svg')).toHaveCount(4);
   await expect(page.locator('.wizard-board')).toBeVisible();
-  await button(page, 'Далее →').click();
+  await button(page, 'Я переместился сюда: Вызима').click();
 
   await expect(heading(page)).toHaveText('Вы в новой локации');
-  await button(page, /^Действие локации/).click();
-  await expect(page.locator('.wizard-option .wizard-icon svg')).toHaveCount(7);
-  await testInfo.attach('p1-loc-action', {
+  await testInfo.attach('p1-arrived', {
     body: await page.screenshot({ fullPage: true }),
     contentType: 'image/png',
   });
-  await button(page, /^Задание на выслеживание/).click();
+  // Локация известна: сразу её действие, без выбора символа.
+  await button(page, /^Действие локации/).click();
 
-  await expect(heading(page)).toHaveText('Задание на выслеживание');
+  await expect(heading(page)).toHaveText('Золото и чистка ряда');
   // Шаги действия из коллекции location-actions + напоминание узла.
-  await expect(page.locator('.wizard-checklist')).toContainText('Сразу возьмите 1 золото');
+  await expect(page.locator('.wizard-checklist')).toContainText('Если у вас 0 золота');
   await expect(page.locator('.wizard-checklist')).toContainText('1 раз за ход');
   await button(page, 'Далее →').click();
 
@@ -59,33 +58,38 @@ async function examplePhase1(page: Page) {
 
   // 1. Начало хода в Венгерберге: действие там нельзя, сразу перемещение.
   await expect(heading(page)).toHaveText('Ваш ход');
+  await page.getByLabel('Ваш ведьмак в локации').selectOption({ label: 'Венгерберг' });
   await button(page, 'Далее →').click();
-  // 2. Водная карта → Бан Ард.
-  await doStep(page, /^Да, перемещаюсь/);
   const arrived = () => expect(heading(page)).toHaveText('Вы в новой локации');
-  await arrived();
+  /** Вариант `option`, затем перемещение в соседнюю локацию `name`. */
+  const moveTo = async (option: RegExp, name: string) => {
+    await button(page, option).click();
+    await button(page, `Я переместился сюда: ${name}`).click();
+    await arrived();
+  };
+  /** Действие текущей локации: шаг открывается сразу, без выбора символа. */
+  const locationAction = async (title: string) => {
+    await button(page, /^Действие локации/).click();
+    await expect(heading(page)).toHaveText(title);
+    await button(page, 'Далее →').click();
+    await arrived();
+  };
+  // 2. Водная карта → Бан Ард.
+  await moveTo(/^Да, перемещаюсь/, 'Бан Ард');
   // 3. Бан Ард: повышение навыка (алхимия → эликсир).
-  await button(page, /^Действие локации/).click();
-  await doStep(page, /^Повышение навыка/);
-  await arrived();
+  await locationAction('Повышение навыка');
   // 4. Горная карта → Каэр Морхен.
-  await doStep(page, /^Переместиться ещё/);
-  await arrived();
+  await moveTo(/^Переместиться ещё/, 'Каэр Морхен');
   // 5. Покер с ведьмаком.
   await button(page, /^Покер с ведьмаком/).click();
   await doStep(page, /^Да, играем/);
   await arrived();
   // 6. Тренировка защиты в чужой школе.
-  await button(page, /^Действие локации/).click();
-  await doStep(page, /^Тренировка в школе/);
-  await arrived();
+  await locationAction('Тренировка в школе');
   // 7. Джокер → Хенгфорс.
-  await doStep(page, /^Переместиться ещё/);
-  await arrived();
+  await moveTo(/^Переместиться ещё/, 'Хенгфорс');
   // 8. Хенгфорс: задание на выслеживание.
-  await button(page, /^Действие локации/).click();
-  await doStep(page, /^Задание на выслеживание/);
-  await arrived();
+  await locationAction('Задание на выслеживание');
   // 9. Конец фазы I, битва.
   await button(page, /^Закончить фазу I/).click();
   await expect(heading(page)).toHaveText('Фаза II: одно действие');
@@ -393,9 +397,17 @@ test('действия локации: отметка, уход и возвра�
   await expect(heading(page)).toHaveText('Вы в новой локации');
   await expect(raise).toHaveAttribute('aria-pressed', 'true');
   await expect(actions).toContainText('Уже выполнено в этом ходу');
+  await expect(button(page, /^Действие локации/)).toHaveCount(0);
+
+  // Покер, отмеченный «Сыграли», предупреждает в битве с ведьмаком.
+  await button(page, /^Закончить фазу I/).click();
+  await button(page, /^Битва/).click();
+  await button(page, /^Ведьмак/).click();
+  await expect(heading(page)).toHaveText('Можно напасть на ведьмака?');
+  await expect(page.locator('.wizard-warning').first()).toContainText('играли в покер');
+  await button(page, /^Нет — выбрать другое действие/).click();
 
   // Конец хода через исследование, затем новый ход.
-  await button(page, /^Закончить фазу I/).click();
   await button(page, /^Исследование/).click();
   await doStep(page, /^Окрестности/);
   await doStep(page, /^Задание/);

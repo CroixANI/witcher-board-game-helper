@@ -4,7 +4,7 @@ import {
   locationTurn,
   markActionUsed,
   markPokerPlayed,
-  MOVED_FLAG,
+  RELOCATED_FLAG,
   pokerFlag,
   usedFlag,
 } from '../../src/lib/location-turn';
@@ -61,7 +61,7 @@ const map: readonly Location[] = LocationMapSchema.parse([
   },
 ]);
 
-const moved = { [MOVED_FLAG]: true };
+const moved = { [RELOCATED_FLAG]: true };
 
 describe('действия локации и условия', () => {
   it('покер с горожанами: ставка 1 золото, выигрыш 3', () => {
@@ -157,14 +157,14 @@ describe('ограничения хода по флагам', () => {
   });
 
   it('ушёл из стартовой и вернулся: действия доступны', () => {
-    // Ход начат в town: moved ставится при уходе и остаётся при возвращении.
+    // Ход начат в town: relocated ставится при уходе и остаётся при возвращении.
     const turn = locationTurn(map, 'town', 'wolf', { ...moved, [usedFlag('ard')]: true });
     expect(turn.actions.map((a) => a.status)).toEqual(['available']);
   });
 
   it('действие использовано, ушёл и вернулся: показано использованным', () => {
     const flags = markActionUsed(moved, 'ard');
-    expect(flags).toEqual({ [MOVED_FLAG]: true, [usedFlag('ard')]: true });
+    expect(flags).toEqual({ [RELOCATED_FLAG]: true, [usedFlag('ard')]: true });
     expect(locationTurn(map, 'ard', 'wolf', flags).actions.map((a) => a.status)).toEqual([
       'used',
       'used',

@@ -12,6 +12,8 @@ export type StepActions = {
   moveTo(location: string): void;
   /** Поставить или снять флаг хода без перехода: отметки действий локации и покера. */
   setFlag(key: string, value: boolean): void;
+  /** Сразу к шагу действия локации `actionId`, минуя выбор символа. */
+  openAction(actionId: string): void;
   resetTurn(): void;
   restartAll(): void;
 };
@@ -69,28 +71,39 @@ export function Checklist({ node, state, act }: StepProps) {
   );
 }
 
+/**
+ * Свой обработчик нажатия варианта: `null` скрывает вариант, `undefined` — обычный выбор.
+ * Индексы остальных вариантов для `choose` не меняются.
+ */
+export type OptionOverride = (option: ViewOption) => (() => void) | null | undefined;
+
 /** Крупные кнопки-карточки вариантов (`choice`, `question`, `loop`). */
 export function OptionButtons({
   node,
   state,
   act,
   inline = false,
-}: StepProps & { inline?: boolean }) {
+  override,
+}: StepProps & { inline?: boolean; override?: OptionOverride | undefined }) {
   const options = visibleOptions(node, state) as ViewOption[];
   return (
     <div class={inline ? 'wizard-options wizard-options--inline' : 'wizard-options'}>
-      {options.map((option, i) => (
-        <button
-          key={option.next + i}
-          type="button"
-          class={option.iconSvg ? 'wizard-option wizard-option--icon' : 'wizard-option'}
-          onClick={() => act.choose(i)}
-        >
-          <ItemIcon svg={option.iconSvg} />
-          <span class="wizard-option__label">{option.label}</span>
-          {option.hint && <span class="wizard-option__hint">{option.hint}</span>}
-        </button>
-      ))}
+      {options.map((option, i) => {
+        const custom = override?.(option);
+        if (custom === null) return null;
+        return (
+          <button
+            key={option.next + i}
+            type="button"
+            class={option.iconSvg ? 'wizard-option wizard-option--icon' : 'wizard-option'}
+            onClick={custom ?? (() => act.choose(i))}
+          >
+            <ItemIcon svg={option.iconSvg} />
+            <span class="wizard-option__label">{option.label}</span>
+            {option.hint && <span class="wizard-option__hint">{option.hint}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

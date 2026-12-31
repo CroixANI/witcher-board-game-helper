@@ -25,6 +25,7 @@ export const Condition = z
   .object({
     players: z.array(PlayerCount).nonempty().optional(),
     flags: z.record(z.string(), z.boolean()).optional(), // { lostBattle: true }
+    anyFlag: z.array(z.string()).nonempty().optional(), // хотя бы один флаг истинен
     missingParam: z.enum(['players', 'school']).optional(), // параметр ещё не задан
   })
   .strict();

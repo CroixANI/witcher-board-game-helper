@@ -996,6 +996,10 @@ describe('<WizardIsland> графа хода: школа и параметры �
     });
 
     describe('действия локации на «Вы в новой локации» (add-movement-guide, группа 4)', () => {
+      const battleWitcher = parseYaml(
+        readFileSync(resolve('src/content/turn/battle-witcher.yaml'), 'utf8'),
+      ) as { nodes: ViewNode[] };
+      const bwAlerts = battleWitcher.nodes.find((n) => n.id === 'bw-check')!.alerts;
       const actionNodes: ViewNode[] = [
         ...turnNodes.filter((n) => n.id !== 't-start'),
         { id: 't-start', type: 'info', title: 'Ваш ход', phase: 'general', pages: 12, next: 'q' },
@@ -1028,9 +1032,49 @@ describe('<WizardIsland> графа хода: школа и параметры �
           pages: 13,
           widget: 'location-actions',
           options: [
+            { label: 'Действие локации', next: 'p1-loc-action' },
             { label: 'Переместиться ещё', next: 'mv', set: { moved: true } },
+            { label: 'Битва с ведьмаком', next: 'bw-check' },
             { label: 'Закончить фазу I', next: 'p3' },
           ],
+        },
+        {
+          id: 'p1-loc-action',
+          type: 'choice',
+          title: 'Какой символ действия под локацией?',
+          phase: 'phase1',
+          pages: [35, 36],
+          options: [
+            { label: 'Повышение навыка', next: 'la-skill' },
+            { label: 'Тренировка в школе', next: 'la-school' },
+          ],
+        },
+        ...(
+          [
+            ['la-skill', 'Повышение навыка', 'skill-raise'],
+            ['la-school', 'Тренировка в школе', 'school-training'],
+          ] as const
+        ).map(([id, title, locationAction]): ViewNode => ({
+          id,
+          type: 'step',
+          title,
+          phase: 'phase1',
+          pages: 35,
+          locationAction,
+          checklist: [{ text: 'Действие этой локации — 1 раз за ход' }],
+          next: 'arrived',
+        })),
+        {
+          // Предупреждение — из настоящего узла bw-check (battle-witcher.yaml).
+          id: 'bw-check',
+          type: 'question',
+          title: 'Можно напасть на ведьмака?',
+          phase: 'battle',
+          pages: [15, 20],
+          alerts: bwAlerts,
+          question: 'Нападаете?',
+          yes: { label: 'Да — нападаю', next: 'p3' },
+          no: { label: 'Нет', next: 'arrived' },
         },
       ];
       const acting: WizardData = {
@@ -1140,6 +1184,78 @@ describe('<WizardIsland> графа хода: школа и параметры �
         click('Далее →');
         expect(heading().textContent).toBe('Вы в новой локации');
         expect(screen.queryByRole('region', { name: 'Что можно сделать здесь' })).toBeNull();
+        // Без карты «Действие локации» по-прежнему открывает выбор символа.
+        click(/^Действие локации/);
+        expect(heading().textContent).toBe('Какой символ действия под локацией?');
+      });
+
+      it('«Далее →» вместо выбора соседа: ведьмак в стартовой локации, действовать нельзя', () => {
+        const storage = withSchool('wolf');
+        render(<WizardIsland data={acting} storage={storage} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        click('Далее →');
+        expect(heading().textContent).toBe('Вы в новой локации');
+        expect(shown()).toBe('Каэр Морхен');
+        expect(screen.getByText(/ещё не перемещались/)).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /^Выполнено/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Сыграли/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Действие локации/ })).toBeNull();
+        expect(savedFlags(storage)).toEqual({ moved: true });
+
+        // Настоящий уход открывает действия; «Назад» к шагу перемещения снова их закрывает.
+        click(/^Переместиться ещё/);
+        goTo('Бан Ард');
+        expect(pressed('Выполнено: Повышение навыка: алхимия')).toBe('false');
+        fireEvent.click(backButton());
+        fireEvent.click(backButton());
+        expect(shown()).toBe('Каэр Морхен');
+        expect(screen.getByText(/ещё не перемещались/)).toBeTruthy();
+      });
+
+      it('«Действие локации» ведёт к действию текущей локации и скрыт после отметки', () => {
+        render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Бан Ард');
+        click(/^Действие локации/);
+        expect(heading().textContent).toBe('Повышение навыка');
+        fireEvent.click(backButton());
+        expect(heading().textContent).toBe('Вы в новой локации');
+
+        click(/^Действие локации/);
+        click('Далее →');
+        expect(heading().textContent).toBe('Вы в новой локации');
+        click('Выполнено: Повышение навыка: алхимия');
+        expect(screen.queryByRole('button', { name: /^Действие локации/ })).toBeNull();
+        click('Выполнено: Повышение навыка: алхимия');
+        expect(screen.getByRole('button', { name: /^Действие локации/ })).toBeTruthy();
+
+        click(/^Переместиться ещё/);
+        goTo('Каэр Морхен');
+        click(/^Действие локации/);
+        expect(heading().textContent).toBe('Тренировка в школе');
+      });
+
+      it('«Сыграли» на шаге локации включает предупреждение в bw-check, снятие — выключает', () => {
+        const warned = () => screen.queryByText(/играли в покер с ведьмаком/);
+        render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Вызима');
+        click(/^Битва с ведьмаком/);
+        expect(heading().textContent).toBe('Можно напасть на ведьмака?');
+        expect(warned()).toBeNull();
+
+        click(/^Нет/);
+        click('Сыграли: Школа Кота');
+        click(/^Битва с ведьмаком/);
+        expect(warned()).toBeTruthy();
+
+        click(/^Нет/);
+        click('Сыграли: Школа Кота');
+        click(/^Битва с ведьмаком/);
+        expect(warned()).toBeNull();
       });
     });
   });

@@ -186,7 +186,7 @@ export function checkIcons(
 }
 
 // ── инварианты 2, 3, 4, 6 ───────────────────────────────────
-// Флаги и missingParam во время проверки неизвестны, поэтому условия по ним считаются
+// Флаги (flags, anyFlag) и missingParam во время проверки неизвестны, поэтому условия по ним считаются
 // «может быть и так, и так»; условия по players проверяются для каждого числа игроков.
 
 const playersOk = (cond: Condition | undefined, p: Players) =>
@@ -196,7 +196,7 @@ const playersOk = (cond: Condition | undefined, p: Players) =>
 function visibility(node: GraphNode, p: Players): 'shown' | 'hidden' | 'maybe' {
   if (!node.showIf) return 'shown';
   if (!playersOk(node.showIf, p)) return 'hidden';
-  return node.showIf.flags || node.showIf.missingParam ? 'maybe' : 'shown';
+  return node.showIf.flags || node.showIf.anyFlag || node.showIf.missingParam ? 'maybe' : 'shown';
 }
 
 function nextTargets(node: GraphNode, p: Players): string[] {
@@ -283,7 +283,8 @@ export function checkDeadEnds(
     const open = PLAYER_COUNTS.filter(
       (p) =>
         !branches.some(
-          ({ when }) => !when || (!when.flags && !when.missingParam && playersOk(when, p)),
+          ({ when }) =>
+            !when || (!when.flags && !when.anyFlag && !when.missingParam && playersOk(when, p)),
         ),
     );
     if (open.length)

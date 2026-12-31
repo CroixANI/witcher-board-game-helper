@@ -5,7 +5,7 @@ import { useMemo } from 'preact/hooks';
 import type { Location } from '../lib/content-schemas';
 import {
   locationTurn,
-  MOVED_FLAG,
+  RELOCATED_FLAG,
   pokerFlag,
   usedFlag,
   type ActionTerm,
@@ -104,7 +104,7 @@ export function LocationActions(props: Props) {
         {turn.school && ` — ${own ? 'ваша школа' : 'чужая школа'} (${schoolName(turn.school.id)})`}.
         Стоимость и выигрыш — подсказка: золото считаете вы.
       </p>
-      {!flags[MOVED_FLAG] && (
+      {!flags[RELOCATED_FLAG] && (
         <p class="location-actions__warning">
           Вы ещё не перемещались в этом ходу: в локации, где начат ход, действовать нельзя (стр.
           13).

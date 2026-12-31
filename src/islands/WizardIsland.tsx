@@ -6,6 +6,7 @@ import { formatPages } from '../lib/reference';
 import { url } from '../lib/url';
 import type { Location } from '../lib/content-schemas';
 import { createSafeStorage, type SafeStorage } from '../lib/safe-storage';
+import { RELOCATED_FLAG } from '../lib/location-turn';
 import { initWitcher, setLocation } from '../lib/witcher-state';
 import {
   advance,
@@ -15,6 +16,7 @@ import {
   forgetParam,
   initState,
   loadState,
+  openLocationAction,
   resetTurn,
   restartAll,
   saveState,
@@ -142,12 +144,16 @@ export function WizardIsland({ data, storage: injected }: Props) {
       setConfirming(false);
       setState((s) => toggleChecked(s, s.current, i));
     },
-    // Снимок ведьмака в history берётся до смены локации, поэтому «Назад» вернёт прежнюю.
+    // Снимок ведьмака и флагов в history берётся до смены локации, поэтому «Назад» вернёт
+    // прежние. Флаг relocated отличает настоящий уход от «Далее →» на шаге перемещения.
     moveTo: (location) =>
       update((g, s) => {
         const next = advance(g, s);
         return data.map && s.witcher
-          ? { ...next, witcher: setLocation(data.map, s.witcher, location) }
+          ? {
+              ...setFlag(next, RELOCATED_FLAG, true),
+              witcher: setLocation(data.map, s.witcher, location),
+            }
           : next;
       }),
     // Отметка на месте, без перехода: как галочка, но флаг хода уходит в history при переходе.
@@ -155,6 +161,7 @@ export function WizardIsland({ data, storage: injected }: Props) {
       setConfirming(false);
       setState((s) => setFlag(s, key, value));
     },
+    openAction: (actionId) => update((g, s) => openLocationAction(g, s, actionId)),
     resetTurn: () => update(resetTurn),
     restartAll: () => update(restartAll),
   };
