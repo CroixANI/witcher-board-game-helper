@@ -130,6 +130,8 @@ describe('<ChecklistStep> с widget move-picker', () => {
     choose: noop,
     toggle: noop,
     moveTo: vi.fn(),
+    setFlag: noop,
+    openAction: noop,
     resetTurn: noop,
     restartAll: noop,
   };

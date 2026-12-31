@@ -32,7 +32,8 @@ const TERRAIN_CARD: Record<Terrain, string> = {
 
 const PATH: Record<PathType, string> = { land: 'по дороге', sea: 'морем' };
 
-const SKILL: Record<Skill, string> = {
+/** Навыки ведьмака по-русски (именительный падеж); их же показывает экран действий локации. */
+export const SKILL: Record<Skill, string> = {
   combat: 'сражение',
   defense: 'защита',
   alchemy: 'алхимия',

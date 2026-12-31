@@ -25,6 +25,7 @@ export const Condition = z
   .object({
     players: z.array(PlayerCount).nonempty().optional(),
     flags: z.record(z.string(), z.boolean()).optional(), // { lostBattle: true }
+    anyFlag: z.array(z.string()).nonempty().optional(), // хотя бы один флаг истинен
     missingParam: z.enum(['players', 'school']).optional(), // параметр ещё не задан
   })
   .strict();
@@ -215,7 +216,15 @@ export function createSchemas<RR extends z.ZodType, RC extends z.ZodType>(ref: R
     z
       .object({ ...NodeBase, type: z.literal('info'), body: z.string().optional(), next: Next })
       .strict(),
-    z.object({ ...NodeBase, type: z.literal('choice'), options: z.array(Option).min(2) }).strict(),
+    z
+      .object({
+        ...NodeBase,
+        type: z.literal('choice'),
+        options: z.array(Option).min(2),
+        // блок над вариантами; location-actions — действия локации ведьмака (add-movement-guide)
+        widget: z.enum(['location-actions']).optional(),
+      })
+      .strict(),
     z
       .object({
         ...NodeBase,

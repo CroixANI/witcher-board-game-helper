@@ -1,0 +1,96 @@
+/* Действия текущей локации на шаге «Вы в новой локации» (openspec add-movement-guide). */
+.location-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.location-actions__lead,
+.location-actions__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.location-actions__warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-raised);
+  border-left: 4px solid var(--color-accent-light);
+  border-radius: var(--radius);
+}
+
+.location-actions__heading {
+  margin: var(--space-2) 0 0;
+  font-size: 1.1rem;
+}
+
+.location-actions__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.location-actions__item,
+.location-actions__rival {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-accent-light);
+  border-radius: var(--radius);
+}
+
+.location-actions__list--poker {
+  gap: var(--space-2);
+}
+
+.location-actions__rival {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+}
+
+.location-actions__name {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.location-actions__pages {
+  color: var(--color-text-muted);
+  font-weight: 400;
+  font-size: 0.9rem;
+}
+
+.location-actions__terms {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.location-actions__used {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.location-actions__rival .location-actions__used {
+  grid-column: 1;
+}
+
+.location-actions__rival .location-actions__mark {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.wizard .location-actions__mark {
+  justify-self: start;
+  min-height: var(--tap-min);
+  font-weight: 600;
+}
+
+.wizard .location-actions__mark[aria-pressed='true'] {
+  border-color: var(--color-accent-light);
+}
