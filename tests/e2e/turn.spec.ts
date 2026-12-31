@@ -281,3 +281,67 @@ test('битва с ведьмаком при 3 игроках: ставки, п
   await expect(heading(page)).toHaveText('Завершение битвы');
   await expect(page.locator('.wizard-checklist')).toContainText('Ставки');
 });
+
+// Панель локации ведьмака (openspec add-witcher-state, группа 4).
+test('локация ведьмака: локация школы, ручной выбор переживает перезагрузку, «Назад» его отменяет', async ({
+  page,
+}) => {
+  await page.goto('turn/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await button(page, /^2 игрока/).click();
+  await button(page, /^Медведь/).click();
+  await expect(heading(page)).toHaveText('Ваш ход');
+  const location = page.getByLabel('Ваш ведьмак в локации');
+  // Без сохранённой локации — локация школы (стр. 8).
+  await expect(location).toHaveValue('haern-caduch');
+
+  await button(page, 'Далее →').click();
+  await expect(heading(page)).toHaveText('Фаза I. Перемещаетесь?');
+  await location.selectOption({ label: 'Новиград' });
+  await expect(location).toHaveValue('novigrad');
+
+  await page.reload();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(heading(page)).toHaveText('Фаза I. Перемещаетесь?');
+  await expect(location).toHaveValue('novigrad');
+
+  await button(page, /Назад/).click();
+  await expect(heading(page)).toHaveText('Ваш ход');
+  await expect(location).toHaveValue('haern-caduch');
+});
+
+// Шаг перемещения (openspec add-movement-guide, группа 3): соседи, «Я переместился сюда», «Назад».
+test('перемещение: соседи и оплата, два перехода, «Назад» возвращает прежнюю локацию', async ({
+  page,
+}) => {
+  await page.goto('turn/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await button(page, /^2 игрока/).click();
+  await button(page, /^Волк/).click();
+  await button(page, 'Далее →').click();
+  await button(page, /^Да, перемещаюсь/).click();
+
+  const location = page.getByLabel('Ваш ведьмак в локации');
+  const neighbors = page.locator('.move-picker__name');
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expect(location).toHaveValue('kaer-morhen');
+  await expect(neighbors).toHaveText(['Хенгфорс', 'Бан Ард', 'Вызима']);
+  const banArd = page.locator('.move-picker__item', { hasText: 'Бан Ард' });
+  await expect(banArd).toContainText('1 карта с символом воды');
+  await expect(banArd).toContainText('1 карта-джокер');
+
+  await button(page, 'Я переместился сюда: Бан Ард').click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await expect(location).toHaveValue('ban-ard');
+
+  await button(page, /^Переместиться ещё/).click();
+  await expect(neighbors).toHaveText(['Бехельт Нар', 'Каэр Морхен', 'Вызима', 'Венгерберг']);
+  await button(page, 'Я переместился сюда: Венгерберг').click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await expect(location).toHaveValue('vengerberg');
+
+  await button(page, /Назад/).click();
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expect(location).toHaveValue('ban-ard');
+  await expect(neighbors).toContainText(['Венгерберг']);
+});

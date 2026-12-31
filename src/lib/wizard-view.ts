@@ -3,6 +3,7 @@
  * в сериализуемом виде. Страница собирает их на этапе сборки (Markdown правил уже в HTML)
  * и передаёт острову пропсом — в браузере коллекции Astro недоступны.
  */
+import type { Location } from './content-schemas';
 import {
   evaluate,
   isSchool,
@@ -44,8 +45,8 @@ export type ViewNode = Omit<WizardNode, 'options' | 'yes' | 'no'> & {
   readonly zones?: readonly string[] | undefined;
   /** Действие локации (`la-*`): его шаги из коллекции `location-actions` идут в начало чек-листа. */
   readonly locationAction?: string | undefined;
-  /** Интерактивный блок шага (`step`), например кнопка 🎲 в s09. */
-  readonly widget?: 'random-first-player' | undefined;
+  /** Интерактивный блок шага (`step`): кнопка 🎲 в s09, соседи локации в `p1-move-how`. */
+  readonly widget?: 'random-first-player' | 'move-picker' | undefined;
   /** Текст `info`-узла. */
   readonly body?: string | undefined;
   /** Подробный текст узла в HTML (тело Markdown-файла подготовки). */
@@ -103,6 +104,10 @@ export type WizardData = {
   readonly schools?: Readonly<Partial<Record<School, SchoolView>>> | undefined;
   /** Панель «Не забудь» (SPEC 8.9) — только у графа хода. */
   readonly reminders?: readonly ReminderView[] | undefined;
+  /** Карта Континента для панели локации — только у графа хода и только если карта внесена. */
+  readonly map?: readonly Location[] | undefined;
+  /** Названия действий локаций по id (`location-actions`) — только вместе с `map`. */
+  readonly actionTitles?: Readonly<Record<string, string>> | undefined;
 };
 
 /** Пункт панели «Не забудь» (SPEC 8.9): текст, страница и ссылка на карточку правила. */

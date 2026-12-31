@@ -29,5 +29,5 @@
 Зависит от: группа 3; `add-location-map`, группа 3.
 Файлы: `src/islands/TrackerPanel.tsx`, `src/islands/TrackerPanel.css`, `src/islands/WizardIsland.tsx`, `src/lib/load-wizard-data.ts`, `src/lib/wizard-view.ts`, `src/lib/ui-strings/{ru,en,pl}.ts`, `tests/unit/tracker-panel.test.tsx`, `tests/unit/wizard-island.test.tsx`, `tests/e2e/turn.spec.ts`.
 
-- [ ] 4.1 Показать локацию на шагах хода, без сохранённой брать локацию школы; тест на все пять школ
-- [ ] 4.2 Добавить ручной выбор локации и предупреждение о недоступном хранилище; e2e: выбор сохраняется после перезагрузки, «Назад» его отменяет
+- [x] 4.1 Показать локацию на шагах хода, без сохранённой брать локацию школы; тест на все пять школ
+- [x] 4.2 Добавить ручной выбор локации и предупреждение о недоступном хранилище; e2e: выбор сохраняется после перезагрузки, «Назад» его отменяет
