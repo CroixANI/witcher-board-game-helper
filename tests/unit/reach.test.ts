@@ -98,10 +98,44 @@ describe('reachable', () => {
     expect(ridge?.spent).toEqual(hand({ mountain: 2 }));
   });
 
-  it('у шага — способ оплаты из movement.ts', () => {
-    for (const r of reach({ forest: 2, mountain: 1, water: 1, joker: 1, gold: 2 })) {
-      for (const step of r.steps) expect(step.move.payments).toContainEqual(step.payment);
+  it('у шага — способ оплаты из movement.ts, расход шагов ему соответствует', () => {
+    // Карты местности, джокеры и золото за один шаг каждым способом.
+    const cost = {
+      'terrain-card': [1, 0, 0],
+      'two-cards': [2, 0, 0],
+      'card-and-gold': [1, 0, 1],
+      joker: [0, 1, 0],
+    } as const;
+    const kinds = new Set<string>();
+    const reaches = [
+      { forest: 2, mountain: 1, water: 1, joker: 1, gold: 2 },
+      { forest: 1, water: 1 },
+      { water: 1, gold: 1 },
+    ].flatMap((h) => reach(h));
+
+    for (const r of reaches) {
+      for (const { move, payment, spent } of r.steps) {
+        kinds.add(payment.kind);
+        expect(move.payments).toContainEqual(payment);
+        expect([spent.forest + spent.mountain + spent.water, spent.joker, spent.gold]).toEqual(
+          cost[payment.kind],
+        );
+        if (payment.kind === 'terrain-card' && payment.terrain !== 'any') {
+          expect(spent[payment.terrain]).toBe(1);
+        }
+      }
+      const total = (key: keyof Hand) => r.steps.reduce((sum, s) => sum + s.spent[key], 0);
+      expect(r.spent).toEqual(
+        hand({
+          forest: total('forest'),
+          mountain: total('mountain'),
+          water: total('water'),
+          joker: total('joker'),
+          gold: total('gold'),
+        }),
+      );
     }
+    expect([...kinds].sort()).toEqual(Object.keys(cost).sort());
   });
 
   it('обход по своим картам — длинная дорога, если кратчайшую не оплатить', () => {
