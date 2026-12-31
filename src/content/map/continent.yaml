@@ -1,6 +1,5 @@
 # Карта Континента, базовая игра: локации 0–18 (openspec add-location-map).
-# Черновик по фото поля: перед слиянием сверить с полем всё, особенно соседей.
-# Пометки у путей: что проверить в первую очередь.
+# Соседи перенесены с фото поля и сверены владельцем (31.12.2026).
 
 # 0
 - id: behelt-nar
@@ -9,6 +8,7 @@
   actions:
     - { id: school-training }
   neighbors:
+    - { id: ban-ard, path: land }
     - { id: vengerberg, path: land }
     - { id: beauclair, path: land }
     - { id: gorthur-gvaed, path: land }
@@ -21,10 +21,11 @@
   actions:
     - { id: school-training }
   neighbors:
-    - { id: hengfors, path: land } # через развилку
+    - { id: hengfors, path: land }
+    - { id: cidaris, path: sea }
     - { id: novigrad, path: land }
-    - { id: novigrad, path: sea } # пунктир на фото поля
-    - { id: cintra, path: sea } # пунктир на фото поля; проверить, нет ли захода в Цидарис
+    - { id: novigrad, path: sea }
+    - { id: cintra, path: sea }
 
 # 2
 - id: hengfors
@@ -33,10 +34,10 @@
   actions:
     - { id: hunt }
   neighbors:
-    - { id: kaer-seren, path: land } # через развилку
+    - { id: kaer-seren, path: land }
     - { id: kaer-morhen, path: land }
-    - { id: novigrad, path: land } # через развилку
-    - { id: vizima, path: land } # через развилку
+    - { id: novigrad, path: land }
+    - { id: vizima, path: land }
 
 # 3
 - id: kaer-morhen
@@ -48,7 +49,7 @@
   neighbors:
     - { id: hengfors, path: land }
     - { id: ban-ard, path: land }
-    - { id: vizima, path: land } # через развилку
+    - { id: vizima, path: land }
 
 # 4
 - id: ban-ard
@@ -57,8 +58,9 @@
   actions:
     - { id: skill-raise, skill: alchemy }
   neighbors:
+    - { id: behelt-nar, path: land }
     - { id: kaer-morhen, path: land }
-    - { id: vizima, path: land } # через развилку
+    - { id: vizima, path: land }
     - { id: vengerberg, path: land }
 
 # 5
@@ -68,7 +70,8 @@
   actions:
     - { id: skill-raise, skill: defense }
   neighbors:
-    - { id: vizima, path: land } # через развилку
+    - { id: kaer-seren, path: sea }
+    - { id: novigrad, path: land }
     - { id: cintra, path: land }
 
 # 6
@@ -79,9 +82,10 @@
     - { id: poker-town }
   neighbors:
     - { id: kaer-seren, path: land }
-    - { id: kaer-seren, path: sea } # пунктир на фото поля
-    - { id: hengfors, path: land } # через развилку
-    - { id: vizima, path: land } # проверить: дорога прослежена неуверенно
+    - { id: kaer-seren, path: sea }
+    - { id: hengfors, path: land }
+    - { id: cidaris, path: land }
+    - { id: vizima, path: land }
 
 # 7
 - id: vizima
@@ -90,15 +94,14 @@
   actions:
     - { id: gold-row }
   neighbors:
-    - { id: hengfors, path: land } # через развилку
-    - { id: kaer-morhen, path: land } # через развилку
-    - { id: ban-ard, path: land } # через развилку
-    - { id: cidaris, path: land } # через развилку
-    - { id: novigrad, path: land } # проверить: дорога прослежена неуверенно
+    - { id: hengfors, path: land }
+    - { id: kaer-morhen, path: land }
+    - { id: ban-ard, path: land }
+    - { id: novigrad, path: land }
     - { id: vengerberg, path: land }
-    - { id: cintra, path: land } # через развилку
-    - { id: haern-caduch, path: land } # через развилку
-    - { id: beauclair, path: land } # проверить: дорога прослежена неуверенно
+    - { id: cintra, path: land }
+    - { id: haern-caduch, path: land }
+    - { id: beauclair, path: land }
 
 # 8
 - id: vengerberg
@@ -119,9 +122,9 @@
   actions:
     - { id: elixir }
   neighbors:
-    - { id: kaer-seren, path: sea } # пунктир на фото поля; проверить, нет ли захода в Цидарис
+    - { id: kaer-seren, path: sea }
     - { id: cidaris, path: land }
-    - { id: vizima, path: land } # через развилку
+    - { id: vizima, path: land }
     - { id: haern-caduch, path: land }
     - { id: glenmore, path: land }
 
@@ -133,10 +136,10 @@
   actions:
     - { id: school-training }
   neighbors:
-    - { id: vizima, path: land } # через развилку
+    - { id: vizima, path: land }
     - { id: cintra, path: land }
     - { id: beauclair, path: land }
-    - { id: glenmore, path: land } # через развилку
+    - { id: glenmore, path: land }
     - { id: loc-ichor, path: land }
 
 # 11
@@ -147,11 +150,12 @@
     - { id: elixir }
   neighbors:
     - { id: behelt-nar, path: land }
-    - { id: vizima, path: land } # проверить: дорога прослежена неуверенно
+    - { id: vizima, path: land }
     - { id: vengerberg, path: land }
     - { id: haern-caduch, path: land }
-    - { id: loc-ichor, path: land } # через развилку
+    - { id: loc-ichor, path: land }
     - { id: gorthur-gvaed, path: land }
+    - { id: ard-modron, path: land }
 
 # 12
 - id: glenmore
@@ -161,7 +165,7 @@
     - { id: skill-raise, skill: specialization }
   neighbors:
     - { id: cintra, path: land }
-    - { id: haern-caduch, path: land } # через развилку
+    - { id: haern-caduch, path: land }
     - { id: doldeth, path: land }
     - { id: loc-ichor, path: land }
 
@@ -184,13 +188,13 @@
     - { id: poker-town }
   neighbors:
     - { id: haern-caduch, path: land }
-    - { id: beauclair, path: land } # через развилку
+    - { id: beauclair, path: land }
     - { id: glenmore, path: land }
     - { id: doldeth, path: land }
     - { id: gorthur-gvaed, path: land }
     - { id: dhuwod, path: land }
     - { id: stygga, path: land }
-    - { id: ard-modron, path: land } # через развилку
+    - { id: ard-modron, path: land }
 
 # 15
 - id: gorthur-gvaed
@@ -214,6 +218,7 @@
   neighbors:
     - { id: doldeth, path: land }
     - { id: loc-ichor, path: land }
+    - { id: stygga, path: land }
 
 # 17
 - id: stygga
@@ -224,6 +229,7 @@
     - { id: school-training }
   neighbors:
     - { id: loc-ichor, path: land }
+    - { id: dhuwod, path: land }
     - { id: ard-modron, path: land }
 
 # 18
@@ -233,6 +239,7 @@
   actions:
     - { id: skill-raise, skill: combat }
   neighbors:
-    - { id: loc-ichor, path: land } # через развилку
+    - { id: beauclair, path: land }
+    - { id: loc-ichor, path: land }
     - { id: gorthur-gvaed, path: land }
     - { id: stygga, path: land }
