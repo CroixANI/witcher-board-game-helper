@@ -215,7 +215,7 @@ describe('<ChoiceStep> с widget location-actions', () => {
   const state = (location?: string, school?: School): WizardState => ({
     v: 1,
     graph: 'turn',
-    params: { players: 2, ...(school && { school }) },
+    params: { players: 5, ...(school && { school }) },
     current: 'p1-arrived',
     history: [],
     flags: { ...moved },
@@ -372,6 +372,25 @@ describe('<ChoiceStep> с widget location-actions', () => {
       cleanup();
       renderWith({ ...moved, ...playedAll, 'poker:viper': false });
       expect(screen.getByRole('button', { name: 'Покер с ведьмаком' })).toBeTruthy();
+    });
+
+    it.each<[string, Flags, 2 | 3, boolean]>([
+      ['отметка при 2 игроках', { 'poker:cat': true }, 2, false],
+      ['партия без отметки при 2 игроках', { pokerPlayed: true }, 2, false],
+      ['отметка при 3 игроках', { 'poker:cat': true }, 3, true],
+      ['отметка и партия без неё — одна партия', { 'poker:cat': true, pokerPlayed: true }, 3, true],
+      ['две отметки при 3 игроках', { 'poker:cat': true, 'poker:bear': true }, 3, false],
+    ])('покер и число игроков: %s', (_, flags, players, offered) => {
+      const base = state('vizima', 'wolf');
+      render(
+        <ChoiceStep
+          node={full}
+          state={{ ...base, params: { ...base.params, players }, flags: { ...moved, ...flags } }}
+          act={act}
+          map={map}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: 'Покер с ведьмаком' }) !== null).toBe(offered);
     });
 
     it('без карты все варианты как раньше', () => {

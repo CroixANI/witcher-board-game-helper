@@ -13,7 +13,7 @@ import {
   type Skill,
 } from '../lib/location-turn';
 import { formatPages } from '../lib/reference';
-import type { Flags, School } from '../lib/wizard-engine';
+import type { Flags, Params, School } from '../lib/wizard-engine';
 import type { Pages, WizardData } from '../lib/wizard-view';
 import { SKILL } from './MovePicker';
 import './LocationActions.css';
@@ -24,6 +24,8 @@ interface Props {
   location: string;
   /** Школа игрока. */
   school: School;
+  /** Число игроков: соперников на одного меньше. */
+  players?: Params['players'];
   flags: Readonly<Flags>;
   /** Названия действий локаций по id (`location-actions`). */
   actionTitles?: Readonly<Record<string, string>> | undefined;
@@ -64,14 +66,14 @@ function skillsText(skills: readonly Skill[], own: boolean): string {
     : `Навык на выбор: ${list}; специализация — только в своей школе`;
 }
 
-/** Кнопка-переключатель отметки; пока ведьмак не перемещался, отмечать нечего. */
+/** Кнопка-переключатель отметки; до перемещения и без свободных соперников отмечать нечего. */
 function Mark(props: {
-  status: Availability;
+  status: Availability | 'no-rivals';
   text: string;
   name: string;
   onToggle: (value: boolean) => void;
 }) {
-  if (props.status === 'not-moved') return null;
+  if (props.status === 'not-moved' || props.status === 'no-rivals') return null;
   const used = props.status === 'used';
   return (
     <button
@@ -88,10 +90,10 @@ function Mark(props: {
 }
 
 export function LocationActions(props: Props) {
-  const { map, location, school, flags, schools } = props;
+  const { map, location, school, players, flags, schools } = props;
   const turn = useMemo(
-    () => locationTurn(map, location, school, flags),
-    [map, location, school, flags],
+    () => locationTurn(map, location, school, flags, players),
+    [map, location, school, flags, players],
   );
   const schoolName = (id: string): string => schools?.[id as School]?.name ?? id;
   const own = turn.school?.own ?? false;
@@ -149,6 +151,11 @@ export function LocationActions(props: Props) {
         С ведьмаком в этой локации, если у обоих есть золото; с каждой школой — одна партия за ход
         (стр. 13, 14).
       </p>
+      {turn.poker.some((p) => p.status === 'no-rivals') && (
+        <p class="location-actions__meta">
+          Партии со всеми другими игроками в этом ходу уже сыграны.
+        </p>
+      )}
       <ul class="location-actions__list location-actions__list--poker">
         {turn.poker.map(({ school: rival, status }) => (
           <li key={rival} class="location-actions__rival">

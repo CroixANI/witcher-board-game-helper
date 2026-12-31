@@ -722,9 +722,9 @@ describe('<WizardIsland> графа хода: школа и параметры �
     };
     const savedWitcher = (storage: SafeStorage) =>
       JSON.parse(storage.get(WITCHER_KEY) ?? 'null') as unknown;
-    const withSchool = (school: School) => {
+    const withSchool = (school: School, players = 2) => {
       const storage = memoryStorage();
-      storage.set(PARAMS_KEY, JSON.stringify({ players: 2, school }));
+      storage.set(PARAMS_KEY, JSON.stringify({ players, school }));
       return storage;
     };
 
@@ -1138,7 +1138,7 @@ describe('<WizardIsland> графа хода: школа и параметры �
       });
 
       it('покер: сыгранная школа отмечена до конца хода, другая доступна', () => {
-        render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+        render(<WizardIsland data={acting} storage={withSchool('wolf', 5)} />);
         click('Далее →');
         click(/^Да, перемещаюсь/);
         goTo('Вызима');
@@ -1152,7 +1152,7 @@ describe('<WizardIsland> графа хода: школа и параметры �
 
       it('покер с ведьмаком скрыт, когда со всеми школами сыграли, и возвращается после снятия', () => {
         const poker = () => screen.queryByRole('button', { name: /^Покер с ведьмаком/ });
-        render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+        render(<WizardIsland data={acting} storage={withSchool('wolf', 5)} />);
         click('Далее →');
         click(/^Да, перемещаюсь/);
         goTo('Вызима');
@@ -1166,6 +1166,29 @@ describe('<WizardIsland> графа хода: школа и параметры �
         click('Сыграли: viper');
         click(/^Покер с ведьмаком/);
         expect(heading().textContent).toBe('Покер с ведьмаком');
+      });
+
+      it('партия на двоих: после одной отметки покера нет, снятие и новый ход возвращают', () => {
+        const poker = () => screen.queryByRole('button', { name: /^Покер с ведьмаком/ });
+        render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Вызима');
+        click('Сыграли: Школа Кота');
+        expect(poker()).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Сыграли: Школа Медведя' })).toBeNull();
+        expect(screen.getByText(/Партии со всеми другими игроками/)).toBeTruthy();
+        click('Сыграли: Школа Кота');
+        expect(poker()).toBeTruthy();
+
+        click('Сыграли: Школа Кота');
+        click(/^Закончить фазу I/);
+        click('Далее →');
+        click('Мой следующий ход');
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Бан Ард');
+        expect(poker()).toBeTruthy();
       });
 
       it('«Назад» на прежний шаг снимает отметку, сделанную после ухода с него', () => {

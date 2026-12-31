@@ -23,9 +23,10 @@ export function ChoiceStep(props: StepProps) {
   if (known) {
     // В локации, где начат ход, действовать нельзя: до перемещения скрыты действие локации,
     // покер и задание (стр. 13). «Действие локации» ведёт к действию этой локации и скрыт после
-    // отметки «Выполнено»; покер скрыт, когда со всеми школами уже сыграли (стр. 13, 14).
+    // отметки «Выполнено»; покер скрыт, когда
+    // партии со всеми другими игроками уже сыграны (стр. 13, 14).
     const relocated = Boolean(state.flags[RELOCATED_FLAG]);
-    const turn = locationTurn(map, location, school, state.flags);
+    const turn = locationTurn(map, location, school, state.flags, state.params.players);
     const action = turn.actions.find((a) => a.status === 'available');
     const rivalLeft = turn.poker.some((p) => p.status === 'available');
     override = (option) => {
@@ -43,6 +44,7 @@ export function ChoiceStep(props: StepProps) {
           map={map}
           location={location}
           school={school}
+          players={state.params.players}
           flags={state.flags}
           actionTitles={props.actionTitles}
           actionPages={props.actionPages}

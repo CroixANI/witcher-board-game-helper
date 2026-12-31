@@ -8,11 +8,12 @@
  *   Это не флаг графа `moved`: его ставит уже выбор «Да, перемещаюсь», а «Далее →» на шаге
  *   перемещения оставляет ведьмака в стартовой локации;
  * - `used:<локация>` — действие локации выполнено;
- * - `poker:<школа>` — сыгран покер с ведьмаком этой школы.
+ * - `poker:<школа>` — сыгран покер с ведьмаком этой школы;
+ * - `pokerPlayed` — согласие на покер в `p1-poker-check`: партия есть, но школа неизвестна.
  */
 import type { Location } from './content-schemas';
 import { SKILL_RAISE_ACTION } from './location-map';
-import { SCHOOLS, type Flags, type School } from './wizard-engine';
+import { SCHOOLS, type Flags, type Params, type School } from './wizard-engine';
 
 export type Skill = NonNullable<Location['actions'][number]['skill']>;
 
@@ -51,14 +52,18 @@ export type LocationAction = {
   readonly status: Availability;
 };
 
-export type PokerRival = { readonly school: School; readonly status: Availability };
+/** `no-rivals` — партий уже столько, сколько других игроков: новую начать не с кем. */
+export type PokerRival = {
+  readonly school: School;
+  readonly status: Availability | 'no-rivals';
+};
 
 export type LocationTurn = {
   readonly location: Location;
   /** Школа локации: своя или чужая; `undefined` — локация не школьная. */
   readonly school?: { readonly id: string; readonly own: boolean };
   readonly actions: readonly LocationAction[];
-  /** Покер с ведьмаками других школ, по одной партии с каждым за ход (стр. 13). */
+  /** Покер с ведьмаками других школ, по одной партии с каждым игроком за ход (стр. 13). */
   readonly poker: readonly PokerRival[];
 };
 
@@ -78,12 +83,16 @@ const TERMS: Readonly<Record<string, readonly ActionTerm[]>> = {
   'gold-row': [{ kind: 'gain-if-no-gold', gold: 1 }],
 };
 
-/** Действия и покер в локации `locationId` для игрока школы `own` с учётом флагов хода. */
+/**
+ * Действия и покер в локации `locationId` для игрока школы `own` с учётом флагов хода.
+ * Без `players` число партий покера не ограничено.
+ */
 export function locationTurn(
   map: readonly Location[],
   locationId: string,
   own: School,
   flags: Readonly<Flags>,
+  players?: Params['players'],
 ): LocationTurn {
   const location = map.find((l) => l.id === locationId);
   if (!location) throw new Error(`location-turn: на карте нет локации ${locationId}`);
@@ -102,10 +111,16 @@ export function locationTurn(
     return { id, skills, terms, status };
   });
 
-  const poker = SCHOOLS.filter((s) => s !== own).map((school) => ({
-    school,
-    status: gate(Boolean(flags[pokerFlag(school)])),
-  }));
+  // Школы соперников неизвестны, а соперников на одного меньше, чем игроков. Партия без отметки
+  // «Сыграли» (`pokerPlayed`) тоже считается.
+  const rivals = SCHOOLS.filter((s) => s !== own);
+  const marked = rivals.filter((s) => flags[pokerFlag(s)]).length;
+  const played = Math.max(marked, flags.pokerPlayed ? 1 : 0);
+  const full = players !== undefined && played >= players - 1;
+  const poker = rivals.map((school): PokerRival => {
+    const status = gate(Boolean(flags[pokerFlag(school)]));
+    return { school, status: status === 'available' && full ? 'no-rivals' : status };
+  });
 
   return {
     location,

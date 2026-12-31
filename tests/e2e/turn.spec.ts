@@ -360,7 +360,8 @@ test('действия локации: отметка, уход и возвра�
 }) => {
   await page.goto('turn/');
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-  await button(page, /^2 игрока/).click();
+  // 3 игрока: соперников двое, после одной партии вторая ещё доступна.
+  await button(page, /^3 игрока/).click();
   await button(page, /^Волк/).click();
   await button(page, 'Далее →').click();
   await button(page, /^Да, перемещаюсь/).click();
