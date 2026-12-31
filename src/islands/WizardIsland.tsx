@@ -360,6 +360,10 @@ export function WizardIsland({ data, storage: injected }: Props) {
  * Локация ведьмака без отдельного включения: как только известна школа, а сохранённой локации
  * нет, ведьмак стоит в локации школы (стр. 8). Если выбор школы переиграли («Назад» и другая
  * школа), а ведьмак всё ещё в локации прежней школы, он переходит в локацию новой.
+ *
+ * Ведьмак появляется уже после того, как переход положил в history запись без снимка. Такой
+ * записи достаётся снимок с локацией школы: иначе «Назад» не отменил бы ручную правку локации
+ * на первом шаге после выбора школы.
  */
 function trackWitcher(
   map: readonly Location[] | undefined,
@@ -374,7 +378,13 @@ function trackWitcher(
     was !== school &&
     next.witcher?.location === map.find((l) => l.school === was)?.id;
   if (next.witcher && !stillAtOldHome) return next;
-  return { ...next, witcher: initWitcher(map, school) };
+  const witcher = initWitcher(map, school);
+  const last = next.history.at(-1);
+  const history =
+    last && !last.witcher && last !== prev?.history.at(-1)
+      ? [...next.history.slice(0, -1), { ...last, witcher: { ...witcher } }]
+      : next.history;
+  return { ...next, witcher, history };
 }
 
 function stepAnnouncement(node: ViewNode, state: WizardState): string {

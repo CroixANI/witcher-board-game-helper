@@ -788,6 +788,31 @@ describe('<WizardIsland> графа хода: школа и параметры �
       expect(shown()).toBe('Новиград');
     });
 
+    it('ручная правка на первом шаге после выбора школы: «Назад» возвращает локацию школы', () => {
+      const storage = memoryStorage();
+      render(<WizardIsland data={tracked} storage={storage} />);
+      click(/^2 игрока/);
+      click(/^Медведь/);
+      expect(heading().textContent).toBe('Ваш ход');
+      pick('Новиград');
+      expect(shown()).toBe('Новиград');
+
+      fireEvent.click(backButton());
+      expect(shown()).toBe('Хаэрн Кадух');
+      expect(savedWitcher(storage)).toEqual({ v: 1, location: 'haern-caduch' });
+      click(/^Медведь/);
+      expect(heading().textContent).toBe('Ваш ход');
+      expect(shown()).toBe('Хаэрн Кадух');
+
+      // Снимок переживает перезагрузку.
+      pick('Новиград');
+      cleanup();
+      render(<WizardIsland data={tracked} storage={storage} />);
+      expect(shown()).toBe('Новиград');
+      fireEvent.click(backButton());
+      expect(shown()).toBe('Хаэрн Кадух');
+    });
+
     it('«Назад» к вопросу о школе и другая школа: ведьмак в локации новой школы', () => {
       render(<WizardIsland data={tracked} storage={memoryStorage()} />);
       click(/^2 игрока/);
