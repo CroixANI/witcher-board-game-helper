@@ -1,9 +1,12 @@
 // Соседи текущей локации и чем заплатить за переход (openspec add-movement-guide, группа 3, стр. 12).
 // Способ оплаты только подсказка: карт и золота сайт не знает, переход отмечается одной кнопкой.
+// Ниже соседей — дорога до дальней локации (openspec add-route-planner, группа 3).
 import { useMemo } from 'preact/hooks';
 import type { Location } from '../lib/content-schemas';
 import type { Skill } from '../lib/location-turn';
-import { neighbors, type Payment, type PathType, type Terrain } from '../lib/movement';
+import { neighbors } from '../lib/movement';
+import { PATH, TERRAIN, paymentText } from './move-text';
+import { RoutePlanner } from './RoutePlanner';
 import './MovePicker.css';
 
 interface Props {
@@ -15,23 +18,6 @@ interface Props {
   onMove: (location: string) => void;
 }
 
-const TERRAIN: Record<Terrain, string> = {
-  forest: 'лес',
-  mountain: 'горы',
-  water: 'вода',
-  any: 'все три местности',
-};
-
-/** Символ местности в родительном падеже: «1 карта с символом леса». */
-const TERRAIN_CARD: Record<Terrain, string> = {
-  forest: '1 карта с символом леса',
-  mountain: '1 карта с символом гор',
-  water: '1 карта с символом воды',
-  any: '1 карта с любым символом местности',
-};
-
-const PATH: Record<PathType, string> = { land: 'по дороге', sea: 'морем' };
-
 /** Навыки ведьмака по-русски (именительный падеж); их же показывает экран действий локации. */
 export const SKILL: Record<Skill, string> = {
   combat: 'сражение',
@@ -39,19 +25,6 @@ export const SKILL: Record<Skill, string> = {
   alchemy: 'алхимия',
   specialization: 'специализация',
 };
-
-function paymentText(p: Payment): string {
-  switch (p.kind) {
-    case 'terrain-card':
-      return TERRAIN_CARD[p.terrain];
-    case 'two-cards':
-      return '2 любые карты';
-    case 'card-and-gold':
-      return '1 любая карта и 1 золото';
-    case 'joker':
-      return '1 карта-джокер';
-  }
-}
 
 export function MovePicker({ map, location, actionTitles, onMove }: Props) {
   const moves = useMemo(() => neighbors(map, location), [map, location]);
@@ -96,6 +69,8 @@ export function MovePicker({ map, location, actionTitles, onMove }: Props) {
           );
         })}
       </ul>
+      {/* key: при смене локации ведьмака выбор дальней локации сбрасывается. */}
+      <RoutePlanner key={location} map={map} location={location} onMove={onMove} />
     </section>
   );
 }
