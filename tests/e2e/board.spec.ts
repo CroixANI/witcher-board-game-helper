@@ -110,6 +110,25 @@ test('ссылка zone: открывает панель, Esc закрывает
   await expect(link).toBeFocused();
 });
 
+test('ссылка zone: клик в момент снятия `ssr` с острова уже открывает панель', async ({ page }) => {
+  // Клик из MutationObserver — сразу после гидрации, раньше следующего кадра: без гонки по таймингу.
+  await page.addInitScript((zone) => {
+    const observer = new MutationObserver((records) => {
+      for (const { target } of records) {
+        const island = target as Element;
+        if (island.getAttribute('component-export') !== 'ZonePeek' || island.hasAttribute('ssr'))
+          continue;
+        observer.disconnect();
+        document.querySelector<HTMLElement>(`a.zone-link[data-zone="${zone}"]`)!.click();
+      }
+    });
+    observer.observe(document, { subtree: true, attributeFilter: ['ssr'] });
+  }, ZONE);
+  await page.goto('rules/card-cost/');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page).toHaveURL(/\/rules\/card-cost\/$/);
+});
+
 test('в справочнике у всех 23 компонентов есть «Где лежит», тап открывает панель с подсветкой', async ({
   page,
 }) => {

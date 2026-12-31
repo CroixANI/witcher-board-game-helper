@@ -1,6 +1,6 @@
 // Панель зоны на страницах чтения (SPEC 11.5.4): клик по `a.zone-link` не уводит со страницы,
 // а открывает нижнюю панель со схемой и описанием зоны. Без JS ссылка ведёт на `/board/#<id>`.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { url } from '../lib/url';
 import { BoardSchematic } from './BoardSchematic';
 import { BottomSheet } from './BottomSheet';
@@ -18,7 +18,9 @@ export function ZonePeek({ zones }: { zones: Readonly<Record<string, ZoneText>> 
   const [current, setCurrent] = useState<string | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
+  // Layout-эффект: подписка внутри гидрации, до снятия `ssr`. `useEffect` ждал бы следующего кадра,
+  // и ранний клик уводил бы на `/board/`.
+  useLayoutEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || !plainClick(e) || !(e.target instanceof Element)) return;
       const link = e.target.closest<HTMLElement>('a.zone-link');
