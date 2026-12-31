@@ -104,6 +104,26 @@ const heading = () => screen.getByRole('heading', { level: 2 });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const backButton = () => screen.getByRole('button', { name: '← Назад' });
 
+const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+/**
+ * Открывает блок и жмёт `Esc` без `act`: он выполнил бы отложенные эффекты до нажатия и скрыл
+ * гонку (#131).
+ */
+async function openAndEscape(opener: HTMLElement, block: string) {
+  // Даём пройти отложенным эффектам прошлых тестов и этого монтирования.
+  await pause();
+  opener.click();
+  // Только микрозадачи: перерисовка прошла, отложенные до следующего кадра эффекты — ещё нет.
+  for (let i = 0; i < 10 && !document.querySelector(block); i++) await Promise.resolve();
+  expect(document.querySelector(block)).not.toBeNull();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await pause();
+  expect(document.querySelector(block)).toBeNull();
+  expect(opener.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(opener);
+}
+
 describe('<WizardIsland> на графе из 4 узлов (подготовка)', () => {
   it('проходит step → info → choice → end, показывает прогресс N/M и «стр. N»', () => {
     render(<WizardIsland data={setup} storage={memoryStorage()} />);
@@ -159,6 +179,11 @@ describe('<WizardIsland> на графе из 4 узлов (подготовка
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(heading().textContent).toBe('Пояснение');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '⟲ Начать Заново' }));
+  });
+
+  it('Esc сразу после появления подтверждения закрывает его, фокус на «Заново» (#131)', async () => {
+    render(<WizardIsland data={setup} storage={memoryStorage()} />);
+    await openAndEscape(screen.getByRole('button', { name: '⟲ Начать Заново' }), '.wizard-confirm');
   });
 
   it('Esc не трогает страницу, пока подтверждение закрыто', () => {
@@ -656,6 +681,13 @@ describe('<WizardIsland> графа хода: школа и параметры �
     openMenu();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('Esc сразу после появления меню закрывает его, фокус на «Параметры партии» (#131)', async () => {
+    const storage = memoryStorage();
+    storage.set(PARAMS_KEY, JSON.stringify({ players: 4, school: 'bear' }));
+    render(<WizardIsland data={turn} storage={storage} />);
+    await openAndEscape(menuButton(), '#wizard-menu-panel');
   });
 
   it('меню есть только у хода; пункт для незаданного параметра недоступен', () => {
