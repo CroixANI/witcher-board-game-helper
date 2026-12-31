@@ -396,7 +396,7 @@ async function expectCheckpoint(page: Page, scheme: Scheme) {
 }
 
 /**
- * Модули Astro (`_astro/*.js`, отложенные) задерживаются до `release`: страница уже рисуется,
+ * Модули островов Astro (`_astro/*.js`) задерживаются до `release`: страница уже рисуется,
  * а внешний JS ещё не выполнялся. Тема не должна от него зависеть. Синхронный registerSW.js
  * в `<head>` не задерживается: он остановил бы парсер, и рисовать было бы нечего.
  */
@@ -464,7 +464,9 @@ for (const system of SCHEMES) {
       page,
       hasTouch,
     }) => {
-      await page.goto('');
+      // Reload и переход — на страницах с островом (`/turn/` → `/setup/`): скрипт футера
+      // маленький и встраивается в HTML, на главной внешнего JS нет и задерживать нечего.
+      await page.goto('turn/');
       await shellReady(page);
       await chooseTheme(page, saved);
 
