@@ -2,6 +2,8 @@
 // Панель зоны по клику на ссылку zone: (SPEC 11.5.4, ROADMAP R2.9).
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { hydrate, render as preactRender } from 'preact';
+import { renderToString } from 'preact-render-to-string';
 import { ZonePeek } from '../../src/islands/ZonePeek';
 
 afterEach(cleanup);
@@ -74,5 +76,28 @@ describe('<ZonePeek>', () => {
       expect(click.defaultPrevented).toBe(false);
       expect(dialog().open).toBe(false);
     }
+  });
+
+  it('клик сразу после гидрации (до отложенных эффектов) уже открывает панель', async () => {
+    // Очистка `useEffect` у размонтированных в прошлых тестах островов тоже отложена:
+    // даём ей пройти, иначе их слушатель перехватит клик и скроет гонку.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    document.body.innerHTML = `<a class="zone-link" data-zone="z-action-row-minus1" href="#">зона</a><div>${renderToString(<ZonePeek zones={ZONES} />)}</div>`;
+    const island = document.querySelector('div')!;
+    const click = () => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      document.querySelector('a.zone-link')!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const beforeHydration = click();
+    // Без `act`: он выполнил бы отложенные эффекты до клика.
+    hydrate(<ZonePeek zones={ZONES} />, island);
+    const afterHydration = click();
+    preactRender(null, island);
+    document.body.innerHTML = '';
+    expect({ beforeHydration, afterHydration }).toEqual({
+      beforeHydration: false,
+      afterHydration: true,
+    });
   });
 });
