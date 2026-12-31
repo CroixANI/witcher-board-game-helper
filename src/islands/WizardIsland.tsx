@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import type { ComponentType } from 'preact';
 import { formatPages } from '../lib/reference';
 import { url } from '../lib/url';
+import type { Location } from '../lib/content-schemas';
 import { createSafeStorage, type SafeStorage } from '../lib/safe-storage';
+import { initWitcher, setLocation } from '../lib/witcher-state';
 import {
   advance,
   back,
@@ -32,6 +34,7 @@ import { ComponentChip } from './ComponentChip';
 import { ReminderSheet } from './ReminderSheet';
 import { RuleCard } from './RuleCard';
 import { SchoolBadge } from './SchoolBadge';
+import { TrackerPanel } from './TrackerPanel';
 import { ChecklistStep } from './steps/ChecklistStep';
 import { ChoiceStep } from './steps/ChoiceStep';
 import { EndStep } from './steps/EndStep';
@@ -90,10 +93,10 @@ export function WizardIsland({ data, storage: injected }: Props) {
 
   useEffect(() => {
     const s = (storage.current ??= createSafeStorage());
-    setState(loadState(graph, data.graph, s));
+    setState(trackWitcher(data.map, undefined, loadState(graph, data.graph, s, data.map)));
     setPersistent(s.persistent);
     setReady(true);
-  }, [graph, data.graph]);
+  }, [graph, data.graph, data.map]);
 
   // До загрузки не пишем: иначе начальный state затёр бы сохранённый.
   // Именно layout-эффект: он выполняется в самом коммите, а `useEffect` Preact откладывает
@@ -129,7 +132,7 @@ export function WizardIsland({ data, storage: injected }: Props) {
   const update = (fn: (g: Graph, s: WizardState) => WizardState) => {
     setConfirming(false);
     setMenuOpen(false);
-    setState((s) => fn(graph, s));
+    setState((s) => trackWitcher(data.map, s, fn(graph, s)));
   };
   const act: StepActions = {
     advance: () => update(advance),
@@ -140,6 +143,16 @@ export function WizardIsland({ data, storage: injected }: Props) {
     },
     resetTurn: () => update(resetTurn),
     restartAll: () => update(restartAll),
+  };
+  const changeLocation = (location: string) => {
+    const map = data.map;
+    if (!map) return;
+    setConfirming(false);
+    setState((s) =>
+      s.witcher
+        ? { ...s, witcher: setLocation(map, s.witcher, location), updatedAt: Date.now() }
+        : s,
+    );
   };
   const changeParam = (key: keyof Params) => update((g, s) => forgetParam(g, s, key));
   const restart = () => {
@@ -276,6 +289,15 @@ export function WizardIsland({ data, storage: injected }: Props) {
 
       {school && <SchoolBadge school={school} />}
 
+      {data.map && state.witcher && (
+        <TrackerPanel
+          map={data.map}
+          location={state.witcher.location}
+          persistent={persistent}
+          onChange={changeLocation}
+        />
+      )}
+
       <p class="visually-hidden" aria-live="polite">
         {announcement}
       </p>
@@ -332,6 +354,37 @@ export function WizardIsland({ data, storage: injected }: Props) {
       )}
     </section>
   );
+}
+
+/**
+ * Локация ведьмака без отдельного включения: как только известна школа, а сохранённой локации
+ * нет, ведьмак стоит в локации школы (стр. 8). Если выбор школы переиграли («Назад» и другая
+ * школа), а ведьмак всё ещё в локации прежней школы, он переходит в локацию новой.
+ *
+ * Записи history, положенные до появления ведьмака, не имеют снимка, и «Назад» на них оставил бы
+ * ручную правку локации. Поэтому все они получают снимок с локацией школы. При смене школы так
+ * же заменяются снимки с локацией прежней школы.
+ */
+function trackWitcher(
+  map: readonly Location[] | undefined,
+  prev: WizardState | undefined,
+  next: WizardState,
+): WizardState {
+  const school = next.params.school;
+  if (!map || !school) return next;
+  const was = prev?.params.school;
+  const stillAtOldHome =
+    was !== undefined &&
+    was !== school &&
+    next.witcher?.location === map.find((l) => l.school === was)?.id;
+  if (next.witcher && !stillAtOldHome) return next;
+  const witcher = initWitcher(map, school);
+  const history = next.history.map((entry) =>
+    !entry.witcher || (stillAtOldHome && entry.witcher.location === next.witcher?.location)
+      ? { ...entry, witcher: { ...witcher } }
+      : entry,
+  );
+  return { ...next, witcher, history };
 }
 
 function stepAnnouncement(node: ViewNode, state: WizardState): string {
