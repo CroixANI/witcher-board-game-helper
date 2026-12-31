@@ -363,7 +363,9 @@ export function WizardIsland({ data, storage: injected }: Props) {
  *
  * Ведьмак появляется уже после того, как переход положил в history запись без снимка. Такой
  * записи достаётся снимок с локацией школы: иначе «Назад» не отменил бы ручную правку локации
- * на первом шаге после выбора школы.
+ * на первом шаге после выбора школы. При смене школы новая запись хранит локацию прежней
+ * школы — её снимок тоже заменяется, иначе «Назад» и повторный выбор той же школы вернули бы
+ * ведьмака в чужую локацию.
  */
 function trackWitcher(
   map: readonly Location[] | undefined,
@@ -381,7 +383,7 @@ function trackWitcher(
   const witcher = initWitcher(map, school);
   const last = next.history.at(-1);
   const history =
-    last && !last.witcher && last !== prev?.history.at(-1)
+    last && (!last.witcher || stillAtOldHome) && last !== prev?.history.at(-1)
       ? [...next.history.slice(0, -1), { ...last, witcher: { ...witcher } }]
       : next.history;
   return { ...next, witcher, history };

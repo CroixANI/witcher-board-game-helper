@@ -823,6 +823,22 @@ describe('<WizardIsland> графа хода: школа и параметры �
       expect(shown()).toBe('Стигга');
     });
 
+    it('повторный выбор той же школы после смены: локация новой школы, а не прежней', () => {
+      const storage = memoryStorage();
+      render(<WizardIsland data={tracked} storage={storage} />);
+      click(/^2 игрока/);
+      click(/^Медведь/);
+      fireEvent.click(backButton());
+      click(/^Кот/);
+      expect(shown()).toBe('Стигга');
+      fireEvent.click(backButton());
+      expect(shown()).toBe('Стигга');
+      expect(savedWitcher(storage)).toEqual({ v: 1, location: 'stygga' });
+      click(/^Кот/);
+      expect(heading().textContent).toBe('Ваш ход');
+      expect(shown()).toBe('Стигга');
+    });
+
     it('выбранная вручную локация не меняется при смене школы через меню', () => {
       render(<WizardIsland data={tracked} storage={withSchool('bear')} />);
       pick('Новиград');
