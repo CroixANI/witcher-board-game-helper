@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 // Индикатор offline-готовности в футере (SPEC 12.5, ROADMAP R6.1).
+import { readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { initOfflineStatus, type OfflineStatusEnv } from '../../src/lib/pwa-status';
-import { UI_SSR_STRINGS } from '../../src/lib/ui-locale';
+import { UI_LOCALE_EVENT, UI_SSR_STRINGS } from '../../src/lib/ui-locale';
+import { UI_LOCALE_EVENT as UI_LOCALE_EVENT_DIRECT } from '../../src/lib/ui-locale-event';
 
 // Тексты берутся из data-атрибутов элемента (их заполняет словарь интерфейса).
 const OFFLINE_READY_TEXT = UI_SSR_STRINGS['offline.ready'];
@@ -159,5 +162,33 @@ describe('initOfflineStatus', () => {
 
     expect(el.hidden).toBe(true);
     expect(listeners.size).toBe(0);
+  });
+});
+
+// Скрипт футера грузится на каждой странице и входит в бюджет JS (R6.3): словари интерфейса
+// (`ui-locale.ts` и `ui-strings/`) ему не нужны, тексты приходят в data-атрибутах.
+describe('зависимости скрипта футера', () => {
+  const lib = resolve(import.meta.dirname, '../../src/lib');
+  // Импорты значений (не `import type`) по относительным путям.
+  const VALUE_IMPORT = /^import\s+(?!type\s)[^;]*?from\s+'(\.[^']+)'/gm;
+
+  function runtimeDeps(file: string, seen = new Set<string>()): Set<string> {
+    for (const [, rel] of readFileSync(file, 'utf8').matchAll(VALUE_IMPORT)) {
+      const dep = resolve(dirname(file), `${rel!}.ts`);
+      if (seen.has(dep)) continue;
+      seen.add(dep);
+      runtimeDeps(dep, seen);
+    }
+    return seen;
+  }
+
+  it('pwa-status.ts не импортирует словари интерфейса', () => {
+    const deps = [...runtimeDeps(resolve(lib, 'pwa-status.ts'))].map((d) => relative(lib, d));
+    expect(deps).toContain('ui-locale-event.ts');
+    expect(deps.filter((d) => d === 'ui-locale.ts' || d.startsWith('ui-strings'))).toEqual([]);
+  });
+
+  it('ui-locale.ts отдаёт то же имя события, что ui-locale-event.ts', () => {
+    expect(UI_LOCALE_EVENT).toBe(UI_LOCALE_EVENT_DIRECT);
   });
 });

@@ -2,7 +2,7 @@
 // Показывается только когда Service Worker активирован (precache завершён).
 // Тексты — из атрибутов `data-text-ready` / `data-text-offline` элемента: их заполняет словарь
 // интерфейса (src/lib/ui-locale.ts), при смене языка индикатор перерисовывается.
-import { UI_LOCALE_EVENT } from './ui-locale';
+import { UI_LOCALE_EVENT } from './ui-locale-event';
 
 export interface OfflineStatusEnv {
   readonly serviceWorker?:

@@ -1,0 +1,73 @@
+/* Дорога до дальней локации на шаге перемещения (openspec add-route-planner). */
+.route-planner {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-accent-light);
+  border-radius: var(--radius);
+}
+
+.route-planner__field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.route-planner__label {
+  font-weight: 600;
+}
+
+/* 16+ px, чтобы iOS не увеличивал страницу при фокусе. */
+.route-planner select {
+  flex: 1 1 12rem;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.route-planner__lead,
+.route-planner__title {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.route-planner__title {
+  font-weight: 600;
+}
+
+.route-planner__routes {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-planner__route {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.route-planner__steps,
+.route-planner__price {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.route-planner__price {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.wizard .route-planner__go {
+  justify-self: start;
+  font-weight: 600;
+}

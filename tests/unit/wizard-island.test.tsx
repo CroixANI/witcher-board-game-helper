@@ -1137,6 +1137,77 @@ describe('<WizardIsland> графа хода: школа и параметры �
         expect(screen.getByText('Уже выполнено в этом ходу')).toBeTruthy();
       });
 
+      describe('«Я дошёл» по дороге (add-route-planner, группа 3)', () => {
+        const far = () =>
+          screen.getByRole('combobox', { name: 'Куда-то дальше' }) as HTMLSelectElement;
+        const chooseFar = (id: string) => fireEvent.change(far(), { target: { value: id } });
+
+        it('конечная локация текущая, ведьмак переместился, «Назад» возвращает всё как было', () => {
+          const storage = withSchool('wolf');
+          render(<WizardIsland data={acting} storage={storage} />);
+          click('Далее →');
+          click(/^Да, перемещаюсь/);
+          const before = savedFlags(storage);
+          chooseFar('vengerberg');
+          click('Я дошёл: Венгерберг');
+
+          expect(heading().textContent).toBe('Вы в новой локации');
+          expect(shown()).toBe('Венгерберг');
+          expect(savedWitcher(storage)).toEqual({ v: 1, location: 'vengerberg' });
+          expect(savedFlags(storage)).toMatchObject({ relocated: true });
+          // Действия по пути (Бан Ард или Вызима) не предлагаются и не отмечены.
+          const region = within(screen.getByRole('region', { name: 'Что можно сделать здесь' }));
+          expect(region.getByText(/Локация «Венгерберг»/)).toBeTruthy();
+          expect(screen.queryByText(/ещё не перемещались/)).toBeNull();
+          expect(Object.keys(savedFlags(storage)).filter((k) => k.startsWith('used:'))).toEqual([]);
+
+          fireEvent.click(backButton());
+          expect(heading().textContent).toBe('Перемещение в соседнюю локацию');
+          expect(shown()).toBe('Каэр Морхен');
+          expect(savedFlags(storage)).toEqual(before);
+          expect(far().value).toBe('');
+          click('Далее →');
+          expect(screen.getByText(/ещё не перемещались/)).toBeTruthy();
+        });
+
+        it('«Далее →» после выбора дальней локации без «Я дошёл» локацию не меняет', () => {
+          const storage = withSchool('wolf');
+          render(<WizardIsland data={acting} storage={storage} />);
+          click('Далее →');
+          click(/^Да, перемещаюсь/);
+          chooseFar('vengerberg');
+          click('Далее →');
+          expect(heading().textContent).toBe('Вы в новой локации');
+          expect(shown()).toBe('Каэр Морхен');
+          expect(savedFlags(storage)).not.toHaveProperty('relocated');
+          expect(screen.getByText(/ещё не перемещались/)).toBeTruthy();
+        });
+
+        it('ручная смена локации в панели сбрасывает выбор и строит список от новой', () => {
+          render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+          click('Далее →');
+          click(/^Да, перемещаюсь/);
+          chooseFar('ban-ard');
+          expect(screen.getByRole('button', { name: 'Я дошёл: Бан Ард' })).toBeTruthy();
+          pick('Бан Ард');
+          expect(far().value).toBe('');
+          expect(screen.queryByRole('button', { name: /^Я дошёл/ })).toBeNull();
+          const options = [...far().options].map((o) => o.textContent);
+          expect(options).toContain('Каэр Морхен');
+          expect(options).not.toContain('Бан Ард');
+        });
+
+        it('после «Я дошёл» и «Переместиться ещё» выбор пуст', () => {
+          render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+          click('Далее →');
+          click(/^Да, перемещаюсь/);
+          chooseFar('behelt-nar');
+          click('Я дошёл: Бехельт Нар');
+          click(/^Переместиться ещё/);
+          expect(far().value).toBe('');
+        });
+      });
+
       it('покер: сыгранная школа отмечена до конца хода, другая доступна', () => {
         render(<WizardIsland data={acting} storage={withSchool('wolf', 5)} />);
         click('Далее →');

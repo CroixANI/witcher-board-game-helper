@@ -353,6 +353,54 @@ test('перемещение: соседи и оплата, два перехо�
   await expect(neighbors).toContainText(['Венгерберг']);
 });
 
+// Дорога до дальней локации (openspec add-route-planner, группа 3): дороги и цена, «Я дошёл», «Назад».
+test('дорога: две дороги до Венгерберга, «Я дошёл» и «Назад» возвращает Каэр Морхен', async ({
+  page,
+}) => {
+  await page.goto('turn/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await button(page, /^2 игрока/).click();
+  await button(page, /^Волк/).click();
+  await button(page, 'Далее →').click();
+  await button(page, /^Да, перемещаюсь/).click();
+
+  const location = page.getByLabel('Ваш ведьмак в локации');
+  const far = page.getByLabel('Куда-то дальше');
+  const routes = page.locator('.route-planner__route');
+  const actions = page.getByRole('region', { name: 'Что можно сделать здесь' });
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expect(location).toHaveValue('kaer-morhen');
+  await expect(routes).toHaveCount(0);
+
+  // «Далее →» с выбранной, но не пройденной дорогой: ведьмак на месте.
+  await far.selectOption({ label: 'Венгерберг' });
+  await expect(routes).toHaveCount(2);
+  await expect(routes.nth(0)).toContainText('Бан Ард — вода');
+  await expect(routes.nth(0)).toContainText('Венгерберг — лес');
+  await expect(routes.nth(0)).toContainText('на шаг: воды, леса');
+  await expect(routes.nth(1)).toContainText('на шаг: леса, леса');
+  await expect(routes.nth(1)).toContainText('4 любые карты, или 2 любые карты и 2 золота');
+  await button(page, 'Далее →').click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await expect(location).toHaveValue('kaer-morhen');
+  await expect(actions).toContainText('ещё не перемещались');
+
+  await button(page, /^Переместиться ещё/).click();
+  await expect(far).toHaveValue('');
+  await far.selectOption({ label: 'Венгерберг' });
+  await button(page, 'Я дошёл: Венгерберг').click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await expect(location).toHaveValue('vengerberg');
+  await expect(actions).toContainText('Локация «Венгерберг»');
+  await expect(actions).not.toContainText('ещё не перемещались');
+
+  await button(page, /Назад/).click();
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expect(location).toHaveValue('kaer-morhen');
+  await expect(far).toHaveValue('');
+  await expect(routes).toHaveCount(0);
+});
+
 // Действия локации (openspec add-movement-guide, группа 4): условия, отметки, уход и возвращение,
 // новый ход. Золото не спрашивается: только кнопки-отметки.
 test('действия локации: отметка, уход и возвращение, покер по школам, новый ход сбрасывает', async ({
