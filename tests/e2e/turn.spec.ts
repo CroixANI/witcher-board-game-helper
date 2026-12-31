@@ -281,3 +281,31 @@ test('битва с ведьмаком при 3 игроках: ставки, п
   await expect(heading(page)).toHaveText('Завершение битвы');
   await expect(page.locator('.wizard-checklist')).toContainText('Ставки');
 });
+
+// Панель локации ведьмака (openspec add-witcher-state, группа 4).
+test('локация ведьмака: локация школы, ручной выбор переживает перезагрузку, «Назад» его отменяет', async ({
+  page,
+}) => {
+  await page.goto('turn/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await button(page, /^2 игрока/).click();
+  await button(page, /^Медведь/).click();
+  await expect(heading(page)).toHaveText('Ваш ход');
+  const location = page.getByLabel('Ваш ведьмак в локации');
+  // Без сохранённой локации — локация школы (стр. 8).
+  await expect(location).toHaveValue('haern-caduch');
+
+  await button(page, 'Далее →').click();
+  await expect(heading(page)).toHaveText('Фаза I. Перемещаетесь?');
+  await location.selectOption({ label: 'Новиград' });
+  await expect(location).toHaveValue('novigrad');
+
+  await page.reload();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(heading(page)).toHaveText('Фаза I. Перемещаетесь?');
+  await expect(location).toHaveValue('novigrad');
+
+  await button(page, /Назад/).click();
+  await expect(heading(page)).toHaveText('Ваш ход');
+  await expect(location).toHaveValue('haern-caduch');
+});

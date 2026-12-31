@@ -1,0 +1,40 @@
+/* Панель текущей локации ведьмака на шагах хода (openspec add-witcher-state). */
+.tracker {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-accent-light);
+  border-radius: 4px;
+}
+
+.tracker__field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.tracker__label {
+  color: var(--color-text-muted);
+}
+
+/* 16+ px, чтобы iOS не увеличивал страницу при фокусе. */
+.tracker select {
+  flex: 1 1 12rem;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.tracker__warning {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}

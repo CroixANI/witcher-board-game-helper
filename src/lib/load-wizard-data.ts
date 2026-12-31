@@ -43,8 +43,11 @@ export async function loadWizardData(graph: GraphName): Promise<WizardData> {
   const turn = graph === 'turn';
   const schools = turn ? toSchoolViews(await getCollection('schools')) : undefined;
   const reminders = turn ? toReminderViews(await getCollection('reminders'), rules) : undefined;
+  // Пока карты нет (коллекция пуста), панель локации скрыта, а wizard работает как раньше.
+  const locations = turn ? (await getCollection('locations')).map((e) => e.data) : [];
+  const map = locations.length > 0 ? locations : undefined;
   return buildWizardData(
-    { graph, title: TITLES[graph], entry, nodes, progress, schools, reminders },
+    { graph, title: TITLES[graph], entry, nodes, progress, schools, reminders, map },
     rules,
     components,
     iconSvg,

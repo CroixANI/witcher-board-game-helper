@@ -3,6 +3,7 @@
  * в сериализуемом виде. Страница собирает их на этапе сборки (Markdown правил уже в HTML)
  * и передаёт острову пропсом — в браузере коллекции Astro недоступны.
  */
+import type { Location } from './content-schemas';
 import {
   evaluate,
   isSchool,
@@ -103,6 +104,8 @@ export type WizardData = {
   readonly schools?: Readonly<Partial<Record<School, SchoolView>>> | undefined;
   /** Панель «Не забудь» (SPEC 8.9) — только у графа хода. */
   readonly reminders?: readonly ReminderView[] | undefined;
+  /** Карта Континента для панели локации — только у графа хода и только если карта внесена. */
+  readonly map?: readonly Location[] | undefined;
 };
 
 /** Пункт панели «Не забудь» (SPEC 8.9): текст, страница и ссылка на карточку правила. */
