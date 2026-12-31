@@ -141,6 +141,14 @@ export function WizardIsland({ data, storage: injected }: Props) {
       setConfirming(false);
       setState((s) => toggleChecked(s, s.current, i));
     },
+    // Снимок ведьмака в history берётся до смены локации, поэтому «Назад» вернёт прежнюю.
+    moveTo: (location) =>
+      update((g, s) => {
+        const next = advance(g, s);
+        return data.map && s.witcher
+          ? { ...next, witcher: setLocation(data.map, s.witcher, location) }
+          : next;
+      }),
     resetTurn: () => update(resetTurn),
     restartAll: () => update(restartAll),
   };
@@ -316,7 +324,7 @@ export function WizardIsland({ data, storage: injected }: Props) {
           </p>
         ))}
 
-        <Step node={node} state={state} act={act} />
+        <Step node={node} state={state} act={act} map={data.map} actionTitles={data.actionTitles} />
 
         {components.length > 0 && (
           <section class="wizard-components" aria-label="Компоненты">

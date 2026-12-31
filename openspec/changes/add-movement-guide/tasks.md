@@ -20,8 +20,8 @@
 Зависит от: группа 1; `add-witcher-state`, группа 4.
 Файлы: `src/islands/MovePicker.tsx`, `src/islands/MovePicker.css`, `src/islands/steps/{ChecklistStep,ChoiceStep}.tsx`, `src/islands/WizardIsland.tsx`, `src/lib/content-schemas.ts`, `src/lib/wizard-view.ts`, `src/lib/wizard-engine.ts`, `src/content/turn/phase1.yaml`, `src/lib/ui-strings/{ru,en,pl}.ts`, `tests/unit/move-picker.test.tsx`, `tests/e2e/turn.spec.ts`.
 
-- [ ] 3.1 Показать на `p1-move-how` соседей и способы оплаты; тест: без данных карты шаг выглядит как раньше
-- [ ] 3.2 По «Я переместился сюда» делать локацию текущей и открывать `p1-arrived`; e2e: два перехода и отмена
+- [x] 3.1 Показать на `p1-move-how` соседей и способы оплаты; тест: без данных карты шаг выглядит как раньше
+- [x] 3.2 По «Я переместился сюда» делать локацию текущей и открывать `p1-arrived`; e2e: два перехода и отмена
 
 ## 4. Интерфейс действий
 

@@ -28,6 +28,8 @@ nodes:
     components: [action-card, gold, figure]
     note: 'Соседние локации соединены дорогой или морским пунктиром. Выберите один способ.'
     zones: [z-map]
+    # соседи локации ведьмака и способы оплаты; без карты — только чек-лист
+    widget: move-picker
     checklist:
       - text: '1 карта с тем же символом местности, что у локации, куда идёте'
         icon: actions/move-terrain
