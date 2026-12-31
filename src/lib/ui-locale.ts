@@ -11,6 +11,7 @@
  * синхронно подменяет строки. Без JS остаётся русский интерфейс.
  */
 import { createSafeStorage, type SafeStorage, type StorageBackend } from './safe-storage';
+import { UI_LOCALE_EVENT } from './ui-locale-event';
 import { en } from './ui-strings/en';
 import { pl } from './ui-strings/pl';
 import { ru } from './ui-strings/ru';
@@ -23,8 +24,7 @@ export const UI_LOCALE_SSR: UiLocale = 'ru';
 /** Язык, если ни сохранённый выбор, ни язык браузера не поддерживаются. */
 export const UI_LOCALE_FALLBACK: UiLocale = 'en';
 export const UI_LOCALE_STORAGE_KEY = 'twow:ui-locale';
-/** Событие на `document` после смены языка на лету; `detail` — новый язык. */
-export const UI_LOCALE_EVENT = 'twow:ui-locale';
+export { UI_LOCALE_EVENT };
 
 /** Названия языков в селекте — самоназвания, их не переводят. */
 export const UI_LOCALE_NAMES: Readonly<Record<UiLocale, string>> = {
