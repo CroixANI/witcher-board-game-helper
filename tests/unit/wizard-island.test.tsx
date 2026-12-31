@@ -839,6 +839,29 @@ describe('<WizardIsland> графа хода: школа и параметры �
       expect(shown()).toBe('Стигга');
     });
 
+    it('«Назад» на шаги до выбора школы отменяет ручную правку', () => {
+      render(<WizardIsland data={tracked} storage={memoryStorage()} />);
+      click(/^2 игрока/);
+      click(/^Медведь/);
+      fireEvent.click(backButton());
+      pick('Новиград');
+
+      fireEvent.click(backButton());
+      expect(shown()).toBe('Хаэрн Кадух');
+    });
+
+    it('после смены школы на ранних шагах тоже локация новой школы', () => {
+      render(<WizardIsland data={tracked} storage={memoryStorage()} />);
+      click(/^2 игрока/);
+      click(/^Медведь/);
+      fireEvent.click(backButton());
+      click(/^Кот/);
+
+      fireEvent.click(backButton());
+      fireEvent.click(backButton());
+      expect(shown()).toBe('Стигга');
+    });
+
     it('выбранная вручную локация не меняется при смене школы через меню', () => {
       render(<WizardIsland data={tracked} storage={withSchool('bear')} />);
       pick('Новиград');
