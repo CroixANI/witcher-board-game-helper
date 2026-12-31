@@ -146,6 +146,10 @@ for (const scheme of SCHEMES) {
       await button(page, /^Да, перемещаюсь/).click();
       await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
       await expectAccessible(page, '/turn/ — перемещение (схема, чек-лист)');
+      await button(page, 'Больше: Карты леса').click();
+      await button(page, 'Больше: Карты воды').click();
+      await expect(page.getByRole('region', { name: 'Куда можно дойти этим ходом' })).toBeVisible();
+      await expectAccessible(page, '/turn/ — перемещение со счётчиками и списком достижимых');
       await button(page, 'Я переместился сюда: Вызима').click();
       await expect(heading(page)).toHaveText('Вы в новой локации');
       await expect(page.getByRole('region', { name: 'Что можно сделать здесь' })).toBeVisible();

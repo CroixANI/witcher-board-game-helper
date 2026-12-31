@@ -51,7 +51,8 @@
   list-style: none;
 }
 
-.route-planner__route {
+.route-planner__route,
+.route-planner__place {
   display: grid;
   gap: var(--space-1);
 }
@@ -62,7 +63,17 @@
   padding-left: var(--space-4);
 }
 
-.route-planner__price {
+.route-planner__total {
+  margin: 0;
+}
+
+.route-planner__reach {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.route-planner__price,
+.route-planner__total {
   color: var(--color-text-muted);
   font-size: 0.9rem;
 }

@@ -1,11 +1,14 @@
-// Дорога до дальней локации на шаге перемещения (openspec add-route-planner, группа 3, стр. 12):
-// все кратчайшие дороги по шагам, их цена без ввода карт и отметка «Я дошёл».
+// Дорога до дальней локации на шаге перемещения (openspec add-route-planner, группы 3–4, стр. 12):
+// все кратчайшие дороги по шагам, их цена без ввода карт и отметка «Я дошёл». С введёнными картами
+// и золотом ниже — куда можно дойти этим ходом; соседи и выбор дальней локации при этом остаются.
 // «Я дошёл» — тот же переход, что «Я переместился сюда»: действия по пути не предлагаются,
 // для них игрок идёт по шагам кнопками соседей.
 import { useMemo, useState } from 'preact/hooks';
 import type { Location } from '../lib/content-schemas';
 import type { Terrain } from '../lib/movement';
+import { reachable, type Hand } from '../lib/reach';
 import { routePrice, shortestRoutes, type Route } from '../lib/route';
+import { EMPTY_HAND, HandCounters, isFilled } from './HandCounters';
 import { PATH, TERRAIN, paymentText } from './move-text';
 import './RoutePlanner.css';
 
@@ -15,6 +18,10 @@ interface Props {
   location: string;
   /** Отметить, что ведьмак дошёл до конечной локации. */
   onMove: (location: string) => void;
+  /** Введённые карты и золото; хранит их `MovePicker`, чтобы смена локации их не сбрасывала. */
+  hand?: Hand;
+  /** Без него счётчиков нет. */
+  onHandChange?: (hand: Hand) => void;
 }
 
 /** Местность в родительном падеже: «по 1 карте с символом гор». */
@@ -37,6 +44,65 @@ export function plural(n: number, one: string, few: string, many: string): strin
 const anyCards = (n: number) => `${n} ${plural(n, 'любая карта', 'любые карты', 'любых карт')}`;
 const gold = (n: number) => `${n} ${plural(n, 'золото', 'золота', 'золота')}`;
 const jokers = (n: number) => `${n} ${plural(n, 'карта-джокер', 'карты-джокера', 'карт-джокеров')}`;
+const terrainCards = (n: number, t: Terrain) =>
+  `${n} ${plural(n, 'карта', 'карты', 'карт')} с символом ${TERRAIN_OF[t]}`;
+
+/** Потраченное словами: «1 карта с символом гор и 1 золото». */
+export function spentText(spent: Hand): string {
+  const parts = [
+    ...(['forest', 'mountain', 'water'] as const).flatMap((t) =>
+      spent[t] ? [terrainCards(spent[t], t)] : [],
+    ),
+    ...(spent.joker ? [jokers(spent.joker)] : []),
+    ...(spent.gold ? [gold(spent.gold)] : []),
+  ];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} и ${parts.at(-1)}` : parts.join('');
+}
+
+/** Куда можно дойти по введённым картам и золоту и чем платить на каждом шаге. */
+function ReachList({ map, location, hand, onMove }: Required<Omit<Props, 'onHandChange'>>) {
+  const reaches = useMemo(() => reachable(map, location, hand), [map, location, hand]);
+  return (
+    <section class="route-planner__reach" aria-label="Куда можно дойти этим ходом">
+      {reaches.length === 0 ? (
+        <p class="route-planner__lead">
+          С этими картами и золотом этим ходом никуда не дойти. Шаг стоит 1 карту с символом
+          местности, 2 любые карты, 1 карту и 1 золото или 1 карту-джокер.
+        </p>
+      ) : (
+        <>
+          <p class="route-planner__lead">
+            Куда можно дойти этим ходом. Каждая карта и монета тратится один раз; показан способ,
+            где карт уходит меньше всего, но платить можно и по-другому.
+          </p>
+          <ul class="route-planner__routes">
+            {reaches.map(({ location: to, steps, spent }) => (
+              <li key={to.id} class="route-planner__place">
+                <p class="route-planner__title">{to.name}</p>
+                <ol class="route-planner__steps">
+                  {steps.map((step, i) => (
+                    <li key={`${i}>${step.move.location.id}`}>
+                      <strong>{step.move.location.name}</strong> — {spentText(step.spent)}
+                    </li>
+                  ))}
+                </ol>
+                {steps.length > 1 && <p class="route-planner__total">Всего: {spentText(spent)}.</p>}
+                <button
+                  type="button"
+                  class="route-planner__go"
+                  aria-label={`Я дошёл: ${to.name}`}
+                  onClick={() => onMove(to.id)}
+                >
+                  Я дошёл
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
 
 function RoutePrice({ route }: { route: Route }) {
   const price = routePrice(route);
@@ -58,7 +124,7 @@ function RoutePrice({ route }: { route: Route }) {
   );
 }
 
-export function RoutePlanner({ map, location, onMove }: Props) {
+export function RoutePlanner({ map, location, onMove, hand = EMPTY_HAND, onHandChange }: Props) {
   const [target, setTarget] = useState('');
   const options = useMemo(
     () =>
@@ -127,6 +193,8 @@ export function RoutePlanner({ map, location, onMove }: Props) {
           </button>
         </>
       )}
+      {onHandChange && <HandCounters hand={hand} onChange={onHandChange} />}
+      {isFilled(hand) && <ReachList map={map} location={location} hand={hand} onMove={onMove} />}
     </div>
   );
 }
