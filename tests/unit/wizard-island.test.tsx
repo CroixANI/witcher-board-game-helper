@@ -1033,6 +1033,8 @@ describe('<WizardIsland> графа хода: школа и параметры �
           widget: 'location-actions',
           options: [
             { label: 'Действие локации', next: 'p1-loc-action' },
+            { label: 'Покер с ведьмаком', next: 'p1-poker-check' },
+            { label: 'Выполнить задание', next: 'p1-quest' },
             { label: 'Переместиться ещё', next: 'mv', set: { moved: true } },
             { label: 'Битва с ведьмаком', next: 'bw-check' },
             { label: 'Закончить фазу I', next: 'p3' },
@@ -1062,6 +1064,20 @@ describe('<WizardIsland> графа хода: школа и параметры �
           pages: 35,
           locationAction,
           checklist: [{ text: 'Действие этой локации — 1 раз за ход' }],
+          next: 'arrived',
+        })),
+        ...(
+          [
+            ['p1-poker-check', 'Покер с ведьмаком'],
+            ['p1-quest', 'Выполнение задания'],
+          ] as const
+        ).map(([id, title]): ViewNode => ({
+          id,
+          type: 'step',
+          title,
+          phase: 'phase1',
+          pages: 13,
+          checklist: [{ text: 'Сделайте это' }],
           next: 'arrived',
         })),
         {
@@ -1134,6 +1150,24 @@ describe('<WizardIsland> графа хода: школа и параметры �
         expect(pressed('Сыграли: Школа Медведя')).toBe('false');
       });
 
+      it('покер с ведьмаком скрыт, когда со всеми школами сыграли, и возвращается после снятия', () => {
+        const poker = () => screen.queryByRole('button', { name: /^Покер с ведьмаком/ });
+        render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Вызима');
+        // Без названий в данных школа подписана своим id.
+        for (const rival of ['Школа Кота', 'Школа Медведя', 'griffin']) {
+          click(`Сыграли: ${rival}`);
+          expect(poker()).toBeTruthy();
+        }
+        click('Сыграли: viper');
+        expect(poker()).toBeNull();
+        click('Сыграли: viper');
+        click(/^Покер с ведьмаком/);
+        expect(heading().textContent).toBe('Покер с ведьмаком');
+      });
+
       it('«Назад» на прежний шаг снимает отметку, сделанную после ухода с него', () => {
         render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
         click('Далее →');
@@ -1201,12 +1235,18 @@ describe('<WizardIsland> графа хода: школа и параметры �
         expect(screen.queryByRole('button', { name: /^Выполнено/ })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Сыграли/ })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Действие локации/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Покер с ведьмаком/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Выполнить задание/ })).toBeNull();
         expect(savedFlags(storage)).toEqual({ moved: true });
 
         // Настоящий уход открывает действия; «Назад» к шагу перемещения снова их закрывает.
         click(/^Переместиться ещё/);
         goTo('Бан Ард');
         expect(pressed('Выполнено: Повышение навыка: алхимия')).toBe('false');
+        expect(screen.getByRole('button', { name: /^Покер с ведьмаком/ })).toBeTruthy();
+        click(/^Выполнить задание/);
+        expect(heading().textContent).toBe('Выполнение задания');
+        fireEvent.click(backButton());
         fireEvent.click(backButton());
         fireEvent.click(backButton());
         expect(shown()).toBe('Каэр Морхен');

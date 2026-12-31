@@ -223,7 +223,10 @@ test('битва с ведьмаком при 2 игроках: предупре
   await button(page, /^2 игрока/).click();
   await button(page, /^Кот/).click();
   await button(page, 'Далее →').click();
-  await doStep(page, /^Да, перемещаюсь/);
+  await button(page, /^Да, перемещаюсь/).click();
+  // Покер возможен только после перемещения (стр. 13): из Стигги в соседний Дувод.
+  await button(page, 'Я переместился сюда: Дувод').click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
   await button(page, /^Покер с ведьмаком/).click();
   await doStep(page, /^Да, играем/);
   await button(page, /^Закончить фазу I/).click();
@@ -365,6 +368,14 @@ test('действия локации: отметка, уход и возвра�
   const actions = page.getByRole('region', { name: 'Что можно сделать здесь' });
   const raise = button(page, 'Выполнено: Повышение навыка: алхимия');
   const cat = button(page, 'Сыграли: Школа Кота');
+  // «Далее →» без выбора соседа: ведьмак остался в стартовой локации, действовать нельзя (стр. 13).
+  await button(page, 'Далее →').click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await expect(actions).toContainText('ещё не перемещались');
+  for (const option of [/^Действие локации/, /^Покер с ведьмаком/, /^Выполнить задание/]) {
+    await expect(button(page, option)).toHaveCount(0);
+  }
+  await button(page, /^Переместиться ещё/).click();
   await button(page, 'Я переместился сюда: Бан Ард').click();
   await expect(heading(page)).toHaveText('Вы в новой локации');
   await expect(actions).toContainText('Локация «Бан Ард»');

@@ -310,6 +310,75 @@ describe('<ChoiceStep> с widget location-actions', () => {
       expect(own.openAction).not.toHaveBeenCalled();
     });
   });
+
+  describe('варианты после перемещения: действие, покер, задание', () => {
+    const full: ViewNode = {
+      ...node,
+      options: [
+        { label: 'Действие локации', next: 'p1-loc-action' },
+        { label: 'Покер с ведьмаком', next: 'p1-poker-check' },
+        { label: 'Выполнить задание', next: 'p1-quest' },
+        { label: 'Переместиться ещё', next: 'p1-move-how', set: { moved: true } },
+        { label: 'Закончить фазу I', next: 'p2-choose' },
+      ],
+    };
+    const labels = () =>
+      [...document.querySelectorAll('.wizard-option__label')].map((b) => b.textContent);
+    const renderWith = (flags: Flags, withMap = true) => {
+      const own: StepActions = { ...act, choose: vi.fn(), openAction: vi.fn() };
+      render(
+        <ChoiceStep
+          node={full}
+          state={{ ...state('vizima', 'wolf'), flags }}
+          act={own}
+          {...(withMap && { map })}
+        />,
+      );
+      return own;
+    };
+    const all = [
+      'Действие локации',
+      'Покер с ведьмаком',
+      'Выполнить задание',
+      'Переместиться ещё',
+      'Закончить фазу I',
+    ];
+    const rivals: School[] = ['griffin', 'bear', 'cat', 'viper'];
+    const playedAll: Flags = Object.fromEntries(rivals.map((s) => [`poker:${s}`, true]));
+
+    it('до перемещения скрыты все три действия (стр. 13)', () => {
+      renderWith({ moved: true });
+      expect(labels()).toEqual(['Переместиться ещё', 'Закончить фазу I']);
+    });
+
+    it('после перемещения доступны все варианты', () => {
+      const own = renderWith(moved);
+      expect(labels()).toEqual(all);
+      fireEvent.click(screen.getByRole('button', { name: 'Выполнить задание' }));
+      expect(own.choose).toHaveBeenCalledWith(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Покер с ведьмаком' }));
+      expect(own.choose).toHaveBeenCalledWith(1);
+    });
+
+    it('покер скрыт после отметки последнего соперника и возвращается после снятия', () => {
+      renderWith({ ...moved, ...playedAll });
+      expect(screen.queryByRole('button', { name: 'Покер с ведьмаком' })).toBeNull();
+      expect(labels()).toEqual([
+        'Действие локации',
+        'Выполнить задание',
+        'Переместиться ещё',
+        'Закончить фазу I',
+      ]);
+      cleanup();
+      renderWith({ ...moved, ...playedAll, 'poker:viper': false });
+      expect(screen.getByRole('button', { name: 'Покер с ведьмаком' })).toBeTruthy();
+    });
+
+    it('без карты все варианты как раньше', () => {
+      renderWith({ moved: true, ...playedAll }, false);
+      expect(labels()).toEqual(all);
+    });
+  });
 });
 
 describe('setFlag', () => {

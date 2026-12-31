@@ -1,10 +1,17 @@
 // Узел `choice`: 2+ крупные кнопки; варианты с showIf=false скрыты (SPEC 6.2).
-import { locationTurn } from '../../lib/location-turn';
+import { locationTurn, RELOCATED_FLAG } from '../../lib/location-turn';
 import { LocationActions } from '../LocationActions';
 import { OptionButtons, type OptionOverride, type StepProps } from './shared';
 
 /** Выбор символа действия локации: с известной локацией ведьмака он не нужен. */
 export const LOC_ACTION_CHOICE = 'p1-loc-action';
+/** Покер с ведьмаком: доступен, пока есть школа, с которой в этом ходу не играли. */
+export const POKER_CHOICE = 'p1-poker-check';
+/** Выполнение задания. */
+export const QUEST_CHOICE = 'p1-quest';
+
+/** Варианты, доступные только после перемещения в этом ходу (стр. 13). */
+const AFTER_MOVE: ReadonlySet<string> = new Set([LOC_ACTION_CHOICE, POKER_CHOICE, QUEST_CHOICE]);
 
 export function ChoiceStep(props: StepProps) {
   const { node, state, map, act } = props;
@@ -14,14 +21,19 @@ export function ChoiceStep(props: StepProps) {
   const known = node.widget === 'location-actions' && map && location && school;
   let override: OptionOverride | undefined;
   if (known) {
-    // «Действие локации» ведёт к действию этой локации; до перемещения и после отметки
-    // «Выполнено» вариант скрыт (стр. 13).
-    const action = locationTurn(map, location, school, state.flags).actions.find(
-      (a) => a.status === 'available',
-    );
+    // В локации, где начат ход, действовать нельзя: до перемещения скрыты действие локации,
+    // покер и задание (стр. 13). «Действие локации» ведёт к действию этой локации и скрыт после
+    // отметки «Выполнено»; покер скрыт, когда со всеми школами уже сыграли (стр. 13, 14).
+    const relocated = Boolean(state.flags[RELOCATED_FLAG]);
+    const turn = locationTurn(map, location, school, state.flags);
+    const action = turn.actions.find((a) => a.status === 'available');
+    const rivalLeft = turn.poker.some((p) => p.status === 'available');
     override = (option) => {
-      if (option.next !== LOC_ACTION_CHOICE) return undefined;
-      return action ? () => act.openAction(action.id) : null;
+      if (!AFTER_MOVE.has(option.next)) return undefined;
+      if (!relocated) return null;
+      if (option.next === LOC_ACTION_CHOICE) return action ? () => act.openAction(action.id) : null;
+      if (option.next === POKER_CHOICE && !rivalLeft) return null;
+      return undefined;
     };
   }
   return (
