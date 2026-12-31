@@ -18,6 +18,7 @@ import {
   resetTurn,
   restartAll,
   saveState,
+  setFlag,
   toggleChecked,
   type Graph,
   type Params,
@@ -149,6 +150,11 @@ export function WizardIsland({ data, storage: injected }: Props) {
           ? { ...next, witcher: setLocation(data.map, s.witcher, location) }
           : next;
       }),
+    // Отметка на месте, без перехода: как галочка, но флаг хода уходит в history при переходе.
+    setFlag: (key, value) => {
+      setConfirming(false);
+      setState((s) => setFlag(s, key, value));
+    },
     resetTurn: () => update(resetTurn),
     restartAll: () => update(restartAll),
   };
@@ -324,7 +330,15 @@ export function WizardIsland({ data, storage: injected }: Props) {
           </p>
         ))}
 
-        <Step node={node} state={state} act={act} map={data.map} actionTitles={data.actionTitles} />
+        <Step
+          node={node}
+          state={state}
+          act={act}
+          map={data.map}
+          actionTitles={data.actionTitles}
+          actionPages={data.actionPages}
+          schools={data.schools}
+        />
 
         {components.length > 0 && (
           <section class="wizard-components" aria-label="Компоненты">

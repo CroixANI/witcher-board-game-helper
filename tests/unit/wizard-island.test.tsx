@@ -994,6 +994,154 @@ describe('<WizardIsland> графа хода: школа и параметры �
         expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
       });
     });
+
+    describe('действия локации на «Вы в новой локации» (add-movement-guide, группа 4)', () => {
+      const actionNodes: ViewNode[] = [
+        ...turnNodes.filter((n) => n.id !== 't-start'),
+        { id: 't-start', type: 'info', title: 'Ваш ход', phase: 'general', pages: 12, next: 'q' },
+        {
+          id: 'q',
+          type: 'choice',
+          title: 'Перемещаетесь?',
+          phase: 'phase1',
+          pages: 12,
+          options: [
+            { label: 'Да, перемещаюсь', next: 'mv', set: { moved: true } },
+            { label: 'Нет', next: 'p3' },
+          ],
+        },
+        {
+          id: 'mv',
+          type: 'step',
+          title: 'Перемещение в соседнюю локацию',
+          phase: 'phase1',
+          pages: 12,
+          widget: 'move-picker',
+          checklist: [{ text: 'Сбросьте карты' }],
+          next: 'arrived',
+        },
+        {
+          id: 'arrived',
+          type: 'choice',
+          title: 'Вы в новой локации',
+          phase: 'phase1',
+          pages: 13,
+          widget: 'location-actions',
+          options: [
+            { label: 'Переместиться ещё', next: 'mv', set: { moved: true } },
+            { label: 'Закончить фазу I', next: 'p3' },
+          ],
+        },
+      ];
+      const acting: WizardData = {
+        ...tracked,
+        nodes: actionNodes,
+        actionTitles: {
+          'school-training': 'Тренировка в школе',
+          'skill-raise': 'Повышение навыка',
+          'gold-row': 'Золото и чистка ряда',
+        },
+        actionPages: { 'school-training': 36, 'skill-raise': 35 },
+      };
+      const pressed = (name: string) =>
+        screen.getByRole('button', { name }).getAttribute('aria-pressed');
+      const goTo = (name: string) => click(`Я переместился сюда: ${name}`);
+      const savedFlags = (storage: SafeStorage) => (saved(storage) as WizardState).flags;
+
+      it('действие текущей локации; после отметки, ухода и возвращения — использовано', () => {
+        const storage = withSchool('wolf');
+        render(<WizardIsland data={acting} storage={storage} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Бан Ард');
+        expect(heading().textContent).toBe('Вы в новой локации');
+        const region = within(screen.getByRole('region', { name: 'Что можно сделать здесь' }));
+        expect(region.getByText(/Локация «Бан Ард»/)).toBeTruthy();
+        expect(pressed('Выполнено: Повышение навыка: алхимия')).toBe('false');
+
+        click('Выполнено: Повышение навыка: алхимия');
+        expect(pressed('Выполнено: Повышение навыка: алхимия')).toBe('true');
+        expect(heading().textContent).toBe('Вы в новой локации');
+        expect(savedFlags(storage)).toMatchObject({ moved: true, 'used:ban-ard': true });
+
+        // Уход в стартовую локацию: ведьмак переместился, значит действовать в ней можно.
+        click(/^Переместиться ещё/);
+        goTo('Каэр Морхен');
+        expect(screen.queryByText(/ещё не перемещались/)).toBeNull();
+        expect(pressed('Выполнено: Тренировка в школе')).toBe('false');
+        expect(screen.getByText(/ваша школа/)).toBeTruthy();
+
+        click(/^Переместиться ещё/);
+        goTo('Бан Ард');
+        expect(pressed('Выполнено: Повышение навыка: алхимия')).toBe('true');
+        expect(screen.getByText('Уже выполнено в этом ходу')).toBeTruthy();
+      });
+
+      it('покер: сыгранная школа отмечена до конца хода, другая доступна', () => {
+        render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Вызима');
+        click('Сыграли: Школа Кота');
+        expect(pressed('Сыграли: Школа Кота')).toBe('true');
+        click(/^Переместиться ещё/);
+        goTo('Бан Ард');
+        expect(pressed('Сыграли: Школа Кота')).toBe('true');
+        expect(pressed('Сыграли: Школа Медведя')).toBe('false');
+      });
+
+      it('«Назад» на прежний шаг снимает отметку, сделанную после ухода с него', () => {
+        render(<WizardIsland data={acting} storage={withSchool('wolf')} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Бан Ард');
+        click(/^Переместиться ещё/);
+        goTo('Вызима');
+        click('Выполнено: Золото и чистка ряда');
+        fireEvent.click(backButton());
+        fireEvent.click(backButton());
+        expect(heading().textContent).toBe('Вы в новой локации');
+        expect(shown()).toBe('Бан Ард');
+        click(/^Переместиться ещё/);
+        goTo('Вызима');
+        expect(pressed('Выполнено: Золото и чистка ряда')).toBe('false');
+      });
+
+      it('новый ход сбрасывает отметки действий и покера', () => {
+        const storage = withSchool('wolf');
+        render(<WizardIsland data={acting} storage={storage} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Бан Ард');
+        click('Выполнено: Повышение навыка: алхимия');
+        click('Сыграли: Школа Кота');
+        click(/^Закончить фазу I/);
+        click('Далее →');
+        expect(heading().textContent).toBe('Ход завершён');
+        click('Мой следующий ход');
+        expect(heading().textContent).toBe('Ваш ход');
+        expect(savedFlags(storage)).toEqual({});
+
+        // Ведьмак начинает ход в Бан Арде: пока не ушёл, действовать там нельзя (стр. 13).
+        expect(shown()).toBe('Бан Ард');
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        goTo('Вызима');
+        click(/^Переместиться ещё/);
+        goTo('Бан Ард');
+        expect(pressed('Выполнено: Повышение навыка: алхимия')).toBe('false');
+        expect(pressed('Сыграли: Школа Кота')).toBe('false');
+      });
+
+      it('без карты на «Вы в новой локации» только варианты', () => {
+        render(<WizardIsland data={{ ...acting, map: undefined }} storage={withSchool('wolf')} />);
+        click('Далее →');
+        click(/^Да, перемещаюсь/);
+        click('Далее →');
+        expect(heading().textContent).toBe('Вы в новой локации');
+        expect(screen.queryByRole('region', { name: 'Что можно сделать здесь' })).toBeNull();
+      });
+    });
   });
 });
 

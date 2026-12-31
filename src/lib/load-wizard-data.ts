@@ -50,8 +50,22 @@ export async function loadWizardData(graph: GraphName): Promise<WizardData> {
   const actionTitles = map
     ? Object.fromEntries(locationActions.map((e) => [e.id, e.data.title]))
     : undefined;
+  const actionPages = map
+    ? Object.fromEntries(locationActions.map((e) => [e.id, e.data.page]))
+    : undefined;
   return buildWizardData(
-    { graph, title: TITLES[graph], entry, nodes, progress, schools, reminders, map, actionTitles },
+    {
+      graph,
+      title: TITLES[graph],
+      entry,
+      nodes,
+      progress,
+      schools,
+      reminders,
+      map,
+      actionTitles,
+      actionPages,
+    },
     rules,
     components,
     iconSvg,

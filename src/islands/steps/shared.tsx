@@ -1,7 +1,7 @@
 // Общие части шагов wizard'а: пропсы, чек-лист, кнопки вариантов, «Далее».
 import type { Location } from '../../lib/content-schemas';
 import { evaluate, visibleOptions, type WizardState } from '../../lib/wizard-engine';
-import type { ViewNode, ViewOption } from '../../lib/wizard-view';
+import type { Pages, ViewNode, ViewOption, WizardData } from '../../lib/wizard-view';
 
 export type StepActions = {
   advance(): void;
@@ -10,6 +10,8 @@ export type StepActions = {
   toggle(index: number): void;
   /** «Я переместился сюда»: локация `location` становится текущей, затем как «Далее». */
   moveTo(location: string): void;
+  /** Поставить или снять флаг хода без перехода: отметки действий локации и покера. */
+  setFlag(key: string, value: boolean): void;
   resetTurn(): void;
   restartAll(): void;
 };
@@ -22,6 +24,10 @@ export type StepProps = {
   map?: readonly Location[] | undefined;
   /** Названия действий локаций по id. */
   actionTitles?: Readonly<Record<string, string>> | undefined;
+  /** Страницы правил действий локаций по id. */
+  actionPages?: Readonly<Record<string, Pages>> | undefined;
+  /** Школы для названий (покер с ведьмаком, школа локации). */
+  schools?: WizardData['schools'];
 };
 
 /** Номер итерации `loop`-узла («Ход N»), с 1; для других узлов — 0. */

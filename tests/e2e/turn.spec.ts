@@ -345,3 +345,79 @@ test('перемещение: соседи и оплата, два перехо�
   await expect(location).toHaveValue('ban-ard');
   await expect(neighbors).toContainText(['Венгерберг']);
 });
+
+// Действия локации (openspec add-movement-guide, группа 4): условия, отметки, уход и возвращение,
+// новый ход. Золото не спрашивается: только кнопки-отметки.
+test('действия локации: отметка, уход и возвращение, покер по школам, новый ход сбрасывает', async ({
+  page,
+}) => {
+  await page.goto('turn/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await button(page, /^2 игрока/).click();
+  await button(page, /^Волк/).click();
+  await button(page, 'Далее →').click();
+  await button(page, /^Да, перемещаюсь/).click();
+
+  const actions = page.getByRole('region', { name: 'Что можно сделать здесь' });
+  const raise = button(page, 'Выполнено: Повышение навыка: алхимия');
+  const cat = button(page, 'Сыграли: Школа Кота');
+  await button(page, 'Я переместился сюда: Бан Ард').click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await expect(actions).toContainText('Локация «Бан Ард»');
+  await expect(actions).toContainText('Навык «алхимия» не выше уровня ведьмака');
+  await expect(actions.locator('input')).toHaveCount(0);
+  await expect(raise).toHaveAttribute('aria-pressed', 'false');
+  await raise.click();
+  await expect(raise).toHaveAttribute('aria-pressed', 'true');
+  await cat.click();
+  await expect(cat).toHaveAttribute('aria-pressed', 'true');
+
+  // Уход в стартовую локацию школы: ведьмак уже перемещался, действие доступно.
+  await button(page, /^Переместиться ещё/).click();
+  await button(page, 'Я переместился сюда: Каэр Морхен').click();
+  await expect(actions).toContainText('ваша школа (Школа Волка)');
+  await expect(actions).toContainText('алхимия или специализация');
+  await expect(actions).toContainText('Цена в золоте: значение навыка + 1');
+  await expect(button(page, 'Выполнено: Тренировка в школе')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(cat).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Сыграли: Школа Медведя')).toHaveAttribute('aria-pressed', 'false');
+
+  // Возвращение: действие Бан Арда уже использовано; отметки переживают перезагрузку.
+  await button(page, /^Переместиться ещё/).click();
+  await button(page, 'Я переместился сюда: Бан Ард').click();
+  await page.reload();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await expect(raise).toHaveAttribute('aria-pressed', 'true');
+  await expect(actions).toContainText('Уже выполнено в этом ходу');
+
+  // Конец хода через исследование, затем новый ход.
+  await button(page, /^Закончить фазу I/).click();
+  await button(page, /^Исследование/).click();
+  await doStep(page, /^Окрестности/);
+  await doStep(page, /^Задание/);
+  for (const title of [
+    'Фаза III: сбросьте лишнее',
+    'Доберите до трёх',
+    'Возьмите карту из ряда',
+    'Восполните ряд',
+  ]) {
+    await expect(heading(page)).toHaveText(title);
+    await button(page, 'Далее →').click();
+  }
+  await expect(heading(page)).toHaveText('Ход завершён');
+  await button(page, 'Мой следующий ход').click();
+  await expect(heading(page)).toHaveText('Ваш ход');
+
+  await button(page, 'Далее →').click();
+  await expect(heading(page)).toHaveText('Фаза I. Перемещаетесь?');
+  await button(page, /^Да, перемещаюсь/).click();
+  await button(page, 'Я переместился сюда: Вызима').click();
+  await button(page, /^Переместиться ещё/).click();
+  await button(page, 'Я переместился сюда: Бан Ард').click();
+  await expect(raise).toHaveAttribute('aria-pressed', 'false');
+  await expect(cat).toHaveAttribute('aria-pressed', 'false');
+});

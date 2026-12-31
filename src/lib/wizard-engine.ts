@@ -217,6 +217,14 @@ export function toggleChecked(s: WizardState, nodeId: string, index: number): Wi
   return { ...s, checked: { ...s.checked, [nodeId]: next }, updatedAt: Date.now() };
 }
 
+/**
+ * Поставить или снять флаг хода на текущем узле, без перехода (отметки действий локации).
+ * Как и флаги вариантов, он уходит в history при переходе и сбрасывается на «Ход завершён».
+ */
+export function setFlag(s: WizardState, key: string, value: boolean): WizardState {
+  return { ...s, flags: { ...s.flags, [key]: value }, updatedAt: Date.now() };
+}
+
 /** «Назад»: предыдущий узел, его флаги/счётчики и ведьмак на момент ухода. */
 export function back(_g: Graph, s: WizardState): WizardState {
   const prev = s.history.at(-1);

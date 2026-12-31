@@ -15,6 +15,7 @@ const act: StepActions = {
   choose: noop,
   toggle: noop,
   moveTo: noop,
+  setFlag: noop,
   resetTurn: noop,
   restartAll: noop,
 };

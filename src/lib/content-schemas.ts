@@ -215,7 +215,15 @@ export function createSchemas<RR extends z.ZodType, RC extends z.ZodType>(ref: R
     z
       .object({ ...NodeBase, type: z.literal('info'), body: z.string().optional(), next: Next })
       .strict(),
-    z.object({ ...NodeBase, type: z.literal('choice'), options: z.array(Option).min(2) }).strict(),
+    z
+      .object({
+        ...NodeBase,
+        type: z.literal('choice'),
+        options: z.array(Option).min(2),
+        // блок над вариантами; location-actions — действия локации ведьмака (add-movement-guide)
+        widget: z.enum(['location-actions']).optional(),
+      })
+      .strict(),
     z
       .object({
         ...NodeBase,

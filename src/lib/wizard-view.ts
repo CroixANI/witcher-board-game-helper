@@ -45,8 +45,11 @@ export type ViewNode = Omit<WizardNode, 'options' | 'yes' | 'no'> & {
   readonly zones?: readonly string[] | undefined;
   /** Действие локации (`la-*`): его шаги из коллекции `location-actions` идут в начало чек-листа. */
   readonly locationAction?: string | undefined;
-  /** Интерактивный блок шага (`step`): кнопка 🎲 в s09, соседи локации в `p1-move-how`. */
-  readonly widget?: 'random-first-player' | 'move-picker' | undefined;
+  /**
+   * Интерактивный блок узла: у `step` — кнопка 🎲 в s09 и соседи локации в `p1-move-how`,
+   * у `choice` — действия текущей локации в `p1-arrived`.
+   */
+  readonly widget?: 'random-first-player' | 'move-picker' | 'location-actions' | undefined;
   /** Текст `info`-узла. */
   readonly body?: string | undefined;
   /** Подробный текст узла в HTML (тело Markdown-файла подготовки). */
@@ -108,6 +111,8 @@ export type WizardData = {
   readonly map?: readonly Location[] | undefined;
   /** Названия действий локаций по id (`location-actions`) — только вместе с `map`. */
   readonly actionTitles?: Readonly<Record<string, string>> | undefined;
+  /** Страницы правил действий локаций по id (`location-actions`) — только вместе с `map`. */
+  readonly actionPages?: Readonly<Record<string, Pages>> | undefined;
 };
 
 /** Пункт панели «Не забудь» (SPEC 8.9): текст, страница и ссылка на карточку правила. */

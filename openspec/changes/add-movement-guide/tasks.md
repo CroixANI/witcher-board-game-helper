@@ -28,5 +28,5 @@
 Зависит от: группы 2 и 3.
 Файлы: `src/islands/LocationActions.tsx`, `src/islands/LocationActions.css`, `src/islands/steps/ChoiceStep.tsx`, `src/islands/WizardIsland.tsx`, `src/lib/content-schemas.ts`, `src/lib/wizard-view.ts`, `src/lib/wizard-engine.ts`, `src/content/turn/phase1.yaml`, `src/lib/ui-strings/{ru,en,pl}.ts`, `tests/unit/location-actions.test.tsx`, `tests/e2e/turn.spec.ts`.
 
-- [ ] 4.1 Показать на `p1-arrived` действия текущей локации с условиями; тест на локацию школы
-- [ ] 4.2 Отмечать использованные действия и покер; e2e: уход, возвращение, новый ход
+- [x] 4.1 Показать на `p1-arrived` действия текущей локации с условиями; тест на локацию школы
+- [x] 4.2 Отмечать использованные действия и покер; e2e: уход, возвращение, новый ход
