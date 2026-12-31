@@ -127,7 +127,9 @@ export function WizardIsland({ data, storage: injected }: Props) {
     focusAfterRestart.current = false;
   }, [state, ready, graph]);
 
-  useEffect(() => {
+  // Тоже layout-эффект: отложенный выполнился бы после раннего `Esc`, перед перерисовкой, и увёл бы
+  // фокус на удаляемую кнопку.
+  useLayoutEffect(() => {
     if (confirming) confirmButton.current?.focus();
   }, [confirming]);
 
@@ -186,7 +188,8 @@ export function WizardIsland({ data, storage: injected }: Props) {
   };
   // Esc закрывает подтверждение или меню, откуда бы ни шёл фокус (Shift+Tab уводит его из блока),
   // и возвращает фокус на кнопку, которая блок открыла. Нативный <dialog> закрывает себя сам.
-  useEffect(() => {
+  // Layout-эффект: `useEffect` ждал бы следующего кадра, и `Esc` по уже видимому блоку терялся бы.
+  useLayoutEffect(() => {
     if (!confirming && !menuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
