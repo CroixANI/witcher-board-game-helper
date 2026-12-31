@@ -401,6 +401,123 @@ test('дорога: две дороги до Венгерберга, «Я дош
   await expect(routes).toHaveCount(0);
 });
 
+// Счётчики карт и золота (openspec add-route-planner, группа 4): куда дойти этим ходом,
+// очистка после перемещения («Я дошёл», сосед, «Назад», перезагрузка) и не хранятся.
+const counter = (page: Page, label: string) =>
+  page.getByRole('group', { name: label, exact: true }).getByRole('status');
+const reach = (page: Page) => page.getByRole('region', { name: 'Куда можно дойти этим ходом' });
+const places = (page: Page) => reach(page).locator('.route-planner__place .route-planner__title');
+const COUNTERS = ['Карты леса', 'Карты гор', 'Карты воды', 'Карты-джокеры', 'Золото'];
+
+async function expectEmptyCounters(page: Page) {
+  for (const label of COUNTERS) await expect(counter(page, label)).toHaveText('0');
+  await expect(reach(page)).toHaveCount(0);
+}
+
+test('счётчики: без ввода как раньше, куда дойти, очистка после перемещения', async ({ page }) => {
+  await page.goto('turn/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await button(page, /^2 игрока/).click();
+  await button(page, /^Волк/).click();
+  await button(page, 'Далее →').click();
+  await button(page, /^Да, перемещаюсь/).click();
+
+  const location = page.getByLabel('Ваш ведьмак в локации');
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expectEmptyCounters(page);
+  await expect(page.locator('.move-picker__name')).toHaveText(['Хенгфорс', 'Бан Ард', 'Вызима']);
+
+  await button(page, 'Больше: Карты леса').click();
+  await button(page, 'Больше: Карты воды').click();
+  await expect(counter(page, 'Карты воды')).toHaveText('1');
+  await expect(places(page)).toHaveText([
+    'Бан Ард',
+    'Хенгфорс',
+    'Вызима',
+    'Бехельт Нар',
+    'Венгерберг',
+  ]);
+  const vengerberg = reach(page).locator('.route-planner__place', { hasText: 'Венгерберг' });
+  await expect(vengerberg.locator('.route-planner__steps > li')).toHaveText([
+    'Бан Ард — 1 карта с символом воды',
+    'Венгерберг — 1 карта с символом леса',
+  ]);
+  // Список только дополняет экран: соседи остаются.
+  await expect(page.locator('.move-picker__name')).toHaveText(['Хенгфорс', 'Бан Ард', 'Вызима']);
+
+  // Перезагрузка: введённое не сохраняется.
+  await page.reload();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expectEmptyCounters(page);
+
+  await button(page, 'Больше: Карты леса').click();
+  await button(page, 'Больше: Карты воды').click();
+  await reach(page).getByRole('button', { name: 'Я дошёл: Венгерберг' }).click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await expect(location).toHaveValue('vengerberg');
+
+  // «Назад» и «Переместиться ещё» — снова на шаге, счётчики пусты.
+  await button(page, /Назад/).click();
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expect(location).toHaveValue('kaer-morhen');
+  await expectEmptyCounters(page);
+
+  await button(page, 'Больше: Золото').click();
+  await expect(reach(page)).toContainText('никуда не дойти');
+  await button(page, 'Я переместился сюда: Бан Ард').click();
+  await expect(location).toHaveValue('ban-ard');
+  await button(page, /^Переместиться ещё/).click();
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expectEmptyCounters(page);
+});
+
+test('счётчики: ручная смена локации их не сбрасывает, к новому ходу они пусты', async ({
+  page,
+}) => {
+  await page.goto('turn/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await button(page, /^2 игрока/).click();
+  await button(page, /^Волк/).click();
+  await button(page, 'Далее →').click();
+  await button(page, /^Да, перемещаюсь/).click();
+
+  const location = page.getByLabel('Ваш ведьмак в локации');
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await location.selectOption({ label: 'Новиград' });
+  await button(page, 'Больше: Карты воды').click();
+  await expect(places(page).first()).toBeVisible();
+  await expect(reach(page)).not.toContainText('Бан Ард');
+
+  // Смена в панели, не уходя с шага: счётчик остаётся, список от новой локации.
+  await location.selectOption({ label: 'Каэр Морхен' });
+  await expect(counter(page, 'Карты воды')).toHaveText('1');
+  await expect(places(page)).toHaveText(['Бан Ард']);
+
+  // «Далее →» без перехода и дальше до конца хода.
+  await button(page, 'Далее →').click();
+  await expect(heading(page)).toHaveText('Вы в новой локации');
+  await button(page, /^Закончить фазу I/).click();
+  await button(page, /^Исследование/).click();
+  await doStep(page, /^Окрестности/);
+  await doStep(page, /^Задание/);
+  for (const title of [
+    'Фаза III: сбросьте лишнее',
+    'Доберите до трёх',
+    'Возьмите карту из ряда',
+    'Восполните ряд',
+  ]) {
+    await expect(heading(page)).toHaveText(title);
+    await button(page, 'Далее →').click();
+  }
+  await expect(heading(page)).toHaveText('Ход завершён');
+  await button(page, 'Мой следующий ход').click();
+  await button(page, 'Далее →').click();
+  await button(page, /^Да, перемещаюсь/).click();
+  await expect(heading(page)).toHaveText('Перемещение в соседнюю локацию');
+  await expectEmptyCounters(page);
+});
+
 // Действия локации (openspec add-movement-guide, группа 4): условия, отметки, уход и возвращение,
 // новый ход. Золото не спрашивается: только кнопки-отметки.
 test('действия локации: отметка, уход и возвращение, покер по школам, новый ход сбрасывает', async ({
