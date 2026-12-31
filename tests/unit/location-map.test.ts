@@ -389,3 +389,19 @@ describe('validate-content: карта со справочниками из src/
     expect(errors[0]).toMatch(/^map\/continent\.yaml: не читается: /);
   });
 });
+
+describe('данные карты базовой игры', () => {
+  const map = LocationMapSchema.parse(
+    parseYaml(readFileSync(root(`src/content/${LOCATION_MAP_FILE}`), 'utf8')),
+  );
+
+  it('19 локаций: Бехельт Нар с тройным символом и по 6 леса, гор и воды', () => {
+    expect(map).toHaveLength(19);
+    const terrains = map.map((l) => l.terrain);
+    expect(terrains.filter((t) => t === 'any')).toHaveLength(1);
+    for (const terrain of ['forest', 'mountain', 'water'] as const) {
+      expect(terrains.filter((t) => t === terrain)).toHaveLength(6);
+    }
+    expect(map.find((l) => l.id === 'behelt-nar')?.terrain).toBe('any');
+  });
+});

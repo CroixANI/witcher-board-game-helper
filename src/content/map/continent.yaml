@@ -1,0 +1,245 @@
+# Карта Континента, базовая игра: локации 0–18 (openspec add-location-map).
+# Соседи перенесены с фото поля и сверены владельцем (31.12.2026).
+
+# 0
+- id: behelt-nar
+  name: Бехельт Нар
+  terrain: any
+  actions:
+    - { id: school-training }
+  neighbors:
+    - { id: ban-ard, path: land }
+    - { id: vengerberg, path: land }
+    - { id: beauclair, path: land }
+    - { id: gorthur-gvaed, path: land }
+
+# 1
+- id: kaer-seren
+  name: Каэр Серен
+  terrain: water
+  school: griffin
+  actions:
+    - { id: school-training }
+  neighbors:
+    - { id: hengfors, path: land }
+    - { id: cidaris, path: sea }
+    - { id: novigrad, path: land }
+    - { id: novigrad, path: sea }
+    - { id: cintra, path: sea }
+
+# 2
+- id: hengfors
+  name: Хенгфорс
+  terrain: mountain
+  actions:
+    - { id: hunt }
+  neighbors:
+    - { id: kaer-seren, path: land }
+    - { id: kaer-morhen, path: land }
+    - { id: novigrad, path: land }
+    - { id: vizima, path: land }
+
+# 3
+- id: kaer-morhen
+  name: Каэр Морхен
+  terrain: mountain
+  school: wolf
+  actions:
+    - { id: school-training }
+  neighbors:
+    - { id: hengfors, path: land }
+    - { id: ban-ard, path: land }
+    - { id: vizima, path: land }
+
+# 4
+- id: ban-ard
+  name: Бан Ард
+  terrain: water
+  actions:
+    - { id: skill-raise, skill: alchemy }
+  neighbors:
+    - { id: behelt-nar, path: land }
+    - { id: kaer-morhen, path: land }
+    - { id: vizima, path: land }
+    - { id: vengerberg, path: land }
+
+# 5
+- id: cidaris
+  name: Цидарис
+  terrain: water
+  actions:
+    - { id: skill-raise, skill: defense }
+  neighbors:
+    - { id: kaer-seren, path: sea }
+    - { id: novigrad, path: land }
+    - { id: cintra, path: land }
+
+# 6
+- id: novigrad
+  name: Новиград
+  terrain: forest
+  actions:
+    - { id: poker-town }
+  neighbors:
+    - { id: kaer-seren, path: land }
+    - { id: kaer-seren, path: sea }
+    - { id: hengfors, path: land }
+    - { id: cidaris, path: land }
+    - { id: vizima, path: land }
+
+# 7
+- id: vizima
+  name: Вызима
+  terrain: forest
+  actions:
+    - { id: gold-row }
+  neighbors:
+    - { id: hengfors, path: land }
+    - { id: kaer-morhen, path: land }
+    - { id: ban-ard, path: land }
+    - { id: novigrad, path: land }
+    - { id: vengerberg, path: land }
+    - { id: cintra, path: land }
+    - { id: haern-caduch, path: land }
+    - { id: beauclair, path: land }
+
+# 8
+- id: vengerberg
+  name: Венгерберг
+  terrain: forest
+  actions:
+    - { id: card-swap }
+  neighbors:
+    - { id: behelt-nar, path: land }
+    - { id: ban-ard, path: land }
+    - { id: vizima, path: land }
+    - { id: beauclair, path: land }
+
+# 9
+- id: cintra
+  name: Цинтра
+  terrain: mountain
+  actions:
+    - { id: elixir }
+  neighbors:
+    - { id: kaer-seren, path: sea }
+    - { id: cidaris, path: land }
+    - { id: vizima, path: land }
+    - { id: haern-caduch, path: land }
+    - { id: glenmore, path: land }
+
+# 10
+- id: haern-caduch
+  name: Хаэрн Кадух
+  terrain: forest
+  school: bear
+  actions:
+    - { id: school-training }
+  neighbors:
+    - { id: vizima, path: land }
+    - { id: cintra, path: land }
+    - { id: beauclair, path: land }
+    - { id: glenmore, path: land }
+    - { id: loc-ichor, path: land }
+
+# 11
+- id: beauclair
+  name: Боклер
+  terrain: mountain
+  actions:
+    - { id: elixir }
+  neighbors:
+    - { id: behelt-nar, path: land }
+    - { id: vizima, path: land }
+    - { id: vengerberg, path: land }
+    - { id: haern-caduch, path: land }
+    - { id: loc-ichor, path: land }
+    - { id: gorthur-gvaed, path: land }
+    - { id: ard-modron, path: land }
+
+# 12
+- id: glenmore
+  name: Гленмор
+  terrain: water
+  actions:
+    - { id: skill-raise, skill: specialization }
+  neighbors:
+    - { id: cintra, path: land }
+    - { id: haern-caduch, path: land }
+    - { id: doldeth, path: land }
+    - { id: loc-ichor, path: land }
+
+# 13
+- id: doldeth
+  name: Долдет
+  terrain: mountain
+  actions:
+    - { id: hunt }
+  neighbors:
+    - { id: glenmore, path: land }
+    - { id: loc-ichor, path: land }
+    - { id: dhuwod, path: land }
+
+# 14
+- id: loc-ichor
+  name: Лок Ихор
+  terrain: water
+  actions:
+    - { id: poker-town }
+  neighbors:
+    - { id: haern-caduch, path: land }
+    - { id: beauclair, path: land }
+    - { id: glenmore, path: land }
+    - { id: doldeth, path: land }
+    - { id: gorthur-gvaed, path: land }
+    - { id: dhuwod, path: land }
+    - { id: stygga, path: land }
+    - { id: ard-modron, path: land }
+
+# 15
+- id: gorthur-gvaed
+  name: Гортур Гваэд
+  terrain: water
+  school: viper
+  actions:
+    - { id: school-training }
+  neighbors:
+    - { id: behelt-nar, path: land }
+    - { id: beauclair, path: land }
+    - { id: loc-ichor, path: land }
+    - { id: ard-modron, path: land }
+
+# 16
+- id: dhuwod
+  name: Дувод
+  terrain: forest
+  actions:
+    - { id: elixir }
+  neighbors:
+    - { id: doldeth, path: land }
+    - { id: loc-ichor, path: land }
+    - { id: stygga, path: land }
+
+# 17
+- id: stygga
+  name: Стигга
+  terrain: forest
+  school: cat
+  actions:
+    - { id: school-training }
+  neighbors:
+    - { id: loc-ichor, path: land }
+    - { id: dhuwod, path: land }
+    - { id: ard-modron, path: land }
+
+# 18
+- id: ard-modron
+  name: Ард Модрон
+  terrain: mountain
+  actions:
+    - { id: skill-raise, skill: combat }
+  neighbors:
+    - { id: beauclair, path: land }
+    - { id: loc-ichor, path: land }
+    - { id: gorthur-gvaed, path: land }
+    - { id: stygga, path: land }
